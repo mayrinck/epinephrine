@@ -13,6 +13,56 @@ O Epinephrine reúne monitoramento de hardware, tuning de performance e configur
 - Atalho para **lançamento rápido de jogos recentes**.
 
 ### Game Library (Biblioteca de Jogos)
+
+A biblioteca alterna entre uma grade de capas com nome abaixo e uma lista lateral
+com painel detalhado. A preferência fica salva. Clique na capa para abrir banner,
+ações, estatísticas registradas pelo Epinephrine e configuração de inicialização.
+Lista e grade usam as views virtualizadas do GTK: widgets são criados apenas
+para uma faixa próxima da área visível. Cada jogo recebe um UUID persistente em
+`games.ini`; associações anteriores por comando são migradas para esse UUID.
+
+A Visão geral também mostra capas nos jogos recentes; clicar nelas abre os detalhes.
+As cores acompanham o tema e a cor de destaque selecionados no aplicativo.
+Busca, filtros por serviço e categoria e seleção para ações em lote continuam
+disponíveis; os checkboxes ficam à esquerda da lista, fora da área da barra de
+rolagem. A engrenagem abre a edição das opções de inicialização.
+
+Em **Artes e serviços online**, configure sua chave de API do
+[SteamGridDB](https://www.steamgriddb.com/profile/preferences/api) para carregar
+banners com crédito ao artista. A variável `STEAMGRIDDB_API_KEY` também é aceita.
+Sem chave, jogos associados à Steam usam o banner público da Steam quando disponível.
+Para jogos de outros launchers, informe o Steam App ID nessa mesma janela para
+obter artes e compatibilidade da edição correspondente. A descoberta automática
+por nome aceita apenas uma correspondência exata e única,
+inclusive na busca pública da Steam. Atalhos do Hydra com `shop=steam` aproveitam
+o ID de catálogo que já vem no comando importado. A associação automática de
+artes por nome não atribui uma classificação do ProtonDB a uma edição não confirmada.
+
+No botão **Personalizar artes** (ícone de imagem ao lado da engrenagem), escolha
+**Capa** ou **Banner**. A galeria oferece as artes disponíveis na Steam e no
+SteamGridDB; pesquise outro título e selecione o jogo correto quando a importação
+trouxer um nome diferente. Também é possível escolher uma imagem local (até 12 MB)
+ou restaurar a escolha automática. Imagens escolhidas são copiadas para
+`$XDG_DATA_HOME/epinephrine/artwork` (padrão `~/.local/share/epinephrine/artwork`),
+com os créditos da fonte preservados. As escolhas continuam funcionando sem rede
+e acompanham alterações no comando do jogo. O título em texto aparece fora do
+banner para permanecer legível com qualquer arte.
+
+A classificação e o número de relatos vêm do resumo público do **ProtonDB**;
+esse endpoint não é uma API estável e pode ficar indisponível. SteamDB e
+HowLongToBeat abrem consultas no navegador, sem coleta automática ou estimativas
+inventadas. A compatibilidade de uma edição Steam pode diferir da de outro launcher.
+
+O carregamento precisa de **Python 3**, usa HTTPS em segundo plano, limita a três
+processos simultâneos para capas e galeria e não bloqueia a interface. A seleção
+envia o nome ou App ID do jogo aos provedores correspondentes.
+Os resultados ficam por 24 horas em `$XDG_CACHE_HOME/epinephrine/library`
+(padrão `~/.cache/epinephrine/library`); falhas são reconsultadas após 5 minutos,
+preservando dados anteriores quando possível. Chave e associações ficam em
+`$XDG_CONFIG_HOME/epinephrine/library.ini` (padrão `~/.config/epinephrine/library.ini`),
+com permissão de leitura e escrita apenas para o usuário. As configurações de
+execução dos jogos continuam em `games.ini`.
+
 - Importação automática de jogos a partir de:
   - **Steam** (parse de `libraryfolders.vdf`)
   - **Heroic Games Launcher**
@@ -30,10 +80,7 @@ O Epinephrine reúne monitoramento de hardware, tuning de performance e configur
 - **RAM**: módulos (DIMMs), total/usado, tecnologia e frequência.
 - **CPU**: governor, frequência min/máx, arquitetura, cores.
 - **Teclado**: informação do dispositivo, numlock/capslock/scrolllock, repetição de teclas, layout e backlight.
-- **Mouse**: velocidade, perfil de aceleração, scroll natural (libinput/gsettings/xinput) e configuração especial para dispositivos gamer como o mouse **Logitech G300s**:
-  - Perfis on-board (F3/F4/F5), DPI, polling rate, cor de LED e remapeamento de botões (G1–G9).
-  - Suporte a **ratbagd** via D-Bus API para configuração quando disponível.
-  - Perfis de fábrica restauráveis (MMO, FPS, Produtividade).
+- **Mouse**: velocidade, aceleração e rolagem no GNOME e no KWin/Wayland; editor de perfis de hardware via ratbagd para G300/G300s e cópias locais.
 - **Controles (joystick)**: teste em tempo real com visual de botões/analógicos (layouts padrão e arcade), indicadores de input, botões extras (M1–M4) detectados por `EVIOCGBIT`, e nome/URL vindos de banco de dados.
 - **Bluetooth / Wireless** (portado do **BluFixer**): adaptadores USB Bluetooth e híbridos WiFi+Bluetooth entram na lista de dispositivos com ícone próprio e uma página de detalhe contendo:
   - **Device Tech Sheet**: nome, fabricante possível (por VID), Hardware ID, versão Bluetooth (via `bluetoothctl` → `btmgmt` → `hciconfig`), tecnologia da placa, versão WiFi, faixa de rede, licença PlayStation e link para o manual do produto (regras de VID:PID idênticas ao BluFixer).
@@ -110,14 +157,31 @@ sudo pacman -S meson gtk4 libadwaita fontconfig
 | `gamescope` | Aba Gamescope do Utilities |
 | `gamemoderun` / `gamemoded` | Aba GameMode do Utilities |
 | `mangoapp` / `mangohud` | Aba MangoHud do Utilities |
-| `gsettings` (GNOME) ou `xinput` (X11) | Aplicar configurações de mouse |
+| `gsettings-desktop-schemas` e sessão GNOME | Configurações globais de mouse via GSettings |
 | `openrgb` | Editar iluminação no OpenRGB |
 | `libinput` | Detecção de DPI do mouse |
 | `nvidia-smi` | Gerenciamento de GPU NVIDIA |
-| `ratbagd` | Configuração de mice gamer via D-Bus |
+| `libratbag` / `ratbagd` | Editor de perfis onboard de mouse; API D-Bus 2 |
+| `piper` | Interface alternativa para mouses suportados (opcional) |
 | `supergfxd` | Gerenciamento de modo de GPU (Graphics Mode) em ASUS |
 | `pkexec` | Operações privilegiadas (instalação de utilitários, tuning) |
 | `curl` | Refresh do banco usb.ids |
+
+### Identificação de dispositivos de entrada
+
+O inventário usa as interfaces de entrada e os índices em `database/`. Interfaces auxiliares de mouse de um teclado USB composto são ignoradas quando o mesmo dispositivo também anuncia uma interface de teclado principal com o mesmo nome. O índice de teclados exige o nome exato anunciado pelo Linux além do VID:PID nos modelos com identidade conhecida, pois alguns IDs são compartilhados. O receptor do AJAZZ AJ179 (`249a:5c2f`) também é usado por outros modelos: o programa mostra a família e não pode garantir o modelo exato apenas pelo ID. Reconhecer um dispositivo no inventário não habilita por si só funções de configuração ou da tela integrada.
+
+### Mouse e Logitech G300s
+
+Em uma sessão GNOME, velocidade, perfil de aceleração e rolagem natural são preferências globais de `org.gnome.desktop.peripherals.mouse`. Em Plasma/KWin no Wayland, selecione o mouse na lista de hardware: a página lê e altera as propriedades daquele dispositivo pelo D-Bus de sessão do KWin, inclusive o fator da roda e, se suportado, rolagem por movimento enquanto o botão de rolagem configurado está pressionado. A disponibilidade depende das capacidades reportadas pelo KWin; dispositivos idênticos que não possam ser diferenciados são recusados. O KWin mantém suas próprias configurações. Outros desktops e KDE no X11 ainda não têm backend; os controles ficam desativados. Inversão dos eixos X/Y do ponteiro não está implementada: rolagem natural inverte apenas a direção da rolagem.
+
+Para o G300s (USB `046d:c246`), instale **libratbag/ratbagd** com API D-Bus 2 (Debian/Ubuntu: normalmente `ratbagd`; Fedora: `libratbag`). O **Piper** é opcional. Conecte o mouse, selecione-o na página de hardware e clique em **Edit mouse profiles**. O editor consulta os perfis e os botões publicados pelo daemon, permite ativar perfil, escolher ações comuns para cada botão, editar DPI, taxa e LED e solicitar gravação onboard. Os botões Active e Default nas resoluções enviam imediatamente as respectivas alterações. As opções realmente suportadas dependem do driver; algumas ações ou valores podem ser recusados. Não use outro editor, como o Piper, ao mesmo tempo: o ratbagd compartilha alterações pendentes entre clientes.
+
+Os campos avançados usam a sintaxe de `GVariant` mostrada pelo próprio ratbagd. Exemplos de mapeamento: `(uint32 1, <uint32 1>)` para clique esquerdo e `(uint32 2, <uint32 1073741837>)` para alternar perfis. Uma tecla pode ser expressa como `(uint32 3, <uint32 30>)` para `KEY_A` (código evdev 30), se o dispositivo aceitar esse tipo. Macros usam o tipo 4 e uma lista `a(uu)` de eventos, por exemplo `(uint32 4, <[(uint32 1, uint32 30), (uint32 2, uint32 30)]>)` para pressionar e soltar A. Nem todo dispositivo suporta tecla ou macro arbitrária; consulte os exemplos e tipos da versão instalada do ratbagd. Os índices dos botões começam em zero e são os informados pelo daemon, não uma garantia da numeração física impressa no mouse.
+
+**Save local** salva uma cópia dos campos do perfil selecionado sob o nome informado em `~/.config/epinephrine/mouse-profiles.ini` (ou `$XDG_CONFIG_HOME/epinephrine/mouse-profiles.ini`); **Load local** recupera a cópia para edição. É possível manter vários nomes por perfil e modelo. A cópia não altera o hardware até **Apply to mouse** e não executa remapeamento em segundo plano. A gravação do ratbagd é assíncrona: a mensagem de solicitação não confirma que a memória foi gravada; aguarde possíveis erros, use **Reload**, reconecte e confira os valores e os botões. A equivalência completa ao LGS, troca automática por aplicativo e macros de software em execução não estão implementadas. Ainda é necessário testar as funções no G300s físico.
+
+Se o mouse não for detectado, confira `lsusb`, `ratbagctl list`, `ratbagctl <dispositivo> info`, o estado e os logs do ratbagd e as regras udev fornecidas pela distribuição. O acesso ao HID depende do serviço e das regras locais; não é necessário executar toda a aplicação como root. Consulte a [API D-Bus do libratbag](https://libratbag.github.io/dbus.html), a [documentação do ratbagctl](https://github.com/libratbag/libratbag/blob/master/tools/ratbagctl.1) e o [relato de suporte do G300s](https://github.com/libratbag/libratbag/issues/1216).
 
 ## Build
 
@@ -149,7 +213,8 @@ epinephrine/
 │   ├── window.c                # Janela principal, abas e sistema de erros
 │   ├── command-builder.c       # Gerador de comando do Gamescope
 │   ├── epi-privilege.c         # Execução privilegiada via pkexec
-│   ├── epi-ratbagd.c/h         # Integração com ratbagd via D-Bus
+│   ├── pages/mouse-ratbag*.c   # Editor e cliente D-Bus ratbagd
+│   ├── pages/mouse-kwin.c      # Configurações de mouse no KWin
 │   ├── epi-hidraw.c            # Helper root para escrita em hidraw (Aura RGB)
 │   ├── epi-asus.c/h            # Detecção de capacidades ASUS (DMI/WMI/Aura)
 │   ├── epi-supergfx.c/h        # Cliente D-Bus do supergfxd (modo de GPU)
@@ -203,3 +268,14 @@ Creditos para: Renan Mayrinck, Emerson Lourenço.
 ### AI notice
 
 This project was built with **Opencode**, an AI coding assistant. The code is fully functional, but may not follow the best practices adopted by professional developers. Contributions and suggestions are welcome via [pull requests or issues](https://github.com/mayrinck/epinephrine/issues).
+
+### Organização do código da biblioteca
+
+- `game-store.c`: leitura, gravação e migração de IDs.
+- `game-importers.c`: importadores dos launchers e do sistema.
+- `game-icons.c`: normalização dos ícones.
+- `game-artwork.c` e `game-details.c`: artes e painel detalhado.
+- `page-games.c`: filtros, seleção e views virtualizadas.
+
+As operações administrativas agora dependem do auxiliar instalado `epi-admin`.
+Consulte [BUILDING.md](BUILDING.md) para instalação e testes.

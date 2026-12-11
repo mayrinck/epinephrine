@@ -57,7 +57,7 @@ typedef struct
 
 KeyboardPage *keyboard_page_new (void);
 
-void keyboard_page_show_device (KeyboardPage *page, uint16_t vendor, uint16_t product);
+void keyboard_page_show_device (KeyboardPage *page, uint16_t vendor, uint16_t product, const char *detected_name);
 
 /* Build the ASUS "Aura RGB" group on the keyboard page. Called once after
    epi_asus_detect() when an Aura keyboard was found. */

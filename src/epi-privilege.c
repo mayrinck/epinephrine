@@ -1,6 +1,9 @@
 #include "epi-privilege.h"
+#include <glib/gstdio.h>
+#include <sys/stat.h>
 
 static GSubprocess *helper = NULL;
+static GCancellable *io_cancel;
 static GOutputStream *helper_stdin = NULL;
 static GDataInputStream *helper_stdout = NULL;
 static gboolean init_attempted = FALSE;
@@ -58,22 +61,31 @@ epi_privilege_init_locked (GError **error)
       return FALSE;
     }
 
-  /* Each sync command carries a random per-call tag.  The helper echoes the
-     exit code as "EXIT:<tag>:<code>" so that a command whose own output
-     contains "EXIT:..." can no longer spoof the result. */
+  /* Only the installed, root-owned helper may be elevated. Development
+     checkouts and writable installation prefixes are never used as root. */
+  char *check = g_strdup (LIBEXECDIR "/epinephrine/epi-admin");
+  gboolean trusted = TRUE;
+  while (TRUE)
+    {
+      GStatBuf info;
+      if (g_file_test (check, G_FILE_TEST_IS_SYMLINK) || g_stat (check, &info) != 0 ||
+          info.st_uid != 0 || (info.st_mode & 0022)) { trusted = FALSE; break; }
+      if (g_strcmp0 (check, "/") == 0) break;
+      char *parent = g_path_get_dirname (check); g_free (check); check = parent;
+    }
+  g_free (check);
+  if (!trusted)
+    {
+      g_free (pkexec_path);
+      last_error = g_strdup ("Install the root-owned epi-admin helper with meson install before using administrative features.");
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, last_error);
+      return FALSE;
+    }
+
   helper = g_subprocess_new (
     G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE,
     error,
-    pkexec_path, "/bin/sh", "-c",
-    "while IFS= read -r line; do "
-      "case $line in "
-        "SYNC:*) __c=${line#SYNC:}; __t=${__c%% *}; __c=${__c#* }; "
-          "eval \"$__c\" 2>&1; echo \"EXIT:$__t:$?\"; ;; "
-        "ASYNC:*) eval \"${line#ASYNC:}\" >/dev/null 2>&1 ;; "
-        "exit) exit 0 ;; "
-        "*) : ;; "
-      "esac; "
-    "done",
+    pkexec_path, LIBEXECDIR "/epinephrine/epi-admin",
     NULL);
   g_free (pkexec_path);
 
@@ -86,10 +98,11 @@ epi_privilege_init_locked (GError **error)
       return FALSE;
     }
 
-  helper_stdin = g_subprocess_get_stdin_pipe (helper);
+  io_cancel = g_cancellable_new ();
+  helper_stdin = g_object_ref (g_subprocess_get_stdin_pipe (helper));
   GInputStream *in = g_subprocess_get_stdout_pipe (helper);
   helper_stdout = g_data_input_stream_new (in);
-  g_object_unref (in);
+  /* get_stdout_pipe returns a borrowed reference owned by helper. */
 
   return TRUE;
 }
@@ -114,10 +127,11 @@ read_until_exit_marker (const char *tag, int *out_exit_code,
   while (TRUE)
     {
       gsize len;
-      char *line = g_data_input_stream_read_line (helper_stdout, &len, NULL, error);
+      char *line = g_data_input_stream_read_line (helper_stdout, &len, io_cancel, error);
       if (!line)
         {
-          if (error && *error) break;
+          if (error && *error)
+            { g_string_free (output, TRUE); g_free (marker); return FALSE; }
           g_string_free (output, TRUE);
           g_free (marker);
           if (error)
@@ -163,7 +177,7 @@ privilege_send (const char *cmd, GError **error)
 
   char *buf = g_strdup_printf ("%s\n", cmd);
   gboolean ok = g_output_stream_write_all (helper_stdin, buf, strlen (buf),
-    NULL, NULL, error);
+    NULL, io_cancel, error);
   g_free (buf);
 
   if (!ok)
@@ -193,6 +207,7 @@ epi_privilege_exec_sync_locked (const char *cmd, int *out_exit_code,
 
   gboolean ok = read_until_exit_marker (tag, out_exit_code, out_stdout, error);
   g_free (tag);
+  if (!ok) epi_privilege_reset_locked ();   /* called with priv_lock held */
   return ok;
 }
 
@@ -245,7 +260,7 @@ epi_privilege_reset_locked (void)
           g_output_stream_write_all (helper_stdin, exit_cmd, strlen (exit_cmd),
             NULL, NULL, NULL);
         }
-      g_subprocess_wait (helper, NULL, NULL);
+      g_subprocess_force_exit (helper);
     }
 
   if (helper_stdin) { g_object_unref (helper_stdin); helper_stdin = NULL; }
@@ -264,9 +279,12 @@ epi_privilege_reset (void)
 void
 epi_privilege_shutdown (void)
 {
+  /* Unblock any reader waiting on the pipe before taking the lock. */
+  if (io_cancel) g_cancellable_cancel (io_cancel);
   g_mutex_lock (&priv_lock);
   epi_privilege_reset_locked ();
   init_attempted = FALSE;
+  g_clear_object (&io_cancel);
   g_clear_pointer (&last_error, g_free);
   g_mutex_unlock (&priv_lock);
 }
