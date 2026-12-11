@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "page-dashboard.h"
@@ -294,6 +295,7 @@ hw_detail_build_motherboard (HardwarePage *page)
     GTK_SCROLLED_WINDOW (page->mobo_detail_box), TRUE);
 
   GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
+  page->mobo_content_box = content;
   gtk_widget_set_valign (content, GTK_ALIGN_START);
   gtk_widget_set_margin_start (content, 16);
   gtk_widget_set_margin_end (content, 16);
@@ -455,6 +457,7 @@ hw_detail_build_motherboard (HardwarePage *page)
     AdwExpanderRow *toggle = ADW_EXPANDER_ROW (adw_expander_row_new ());
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (toggle), tr ("Motherboard Management"));
     adw_expander_row_set_subtitle (toggle, tr ("SMBus and management"));
+    page->mobo_mgmt_exp = toggle;
 
     page->mobo_smbus_toggle = gtk_switch_new ();
     page->mobo_smbus_desc = gtk_label_new ("");
@@ -478,6 +481,568 @@ hw_detail_build_motherboard (HardwarePage *page)
 
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (page->mobo_detail_box), content);
   gtk_stack_add_named (page->detail_stack, page->mobo_detail_box, "motherboard");
+}
+
+/* ═══════════════════ ASUS platform groups (motherboard page) ═══════════════════ */
+
+/* Attribute names never edited from here: reboot bookkeeping and the
+   reset/save/debug commands, plus the MUX/dGPU switches which belong to the
+   Graphics Mode group — poking them while supergfxd is running would fight
+   over the same ACPI methods. */
+static const char *asus_fw_denylist[] = {
+  "pending_reboot", "reset_bios", "save_settings", "debug_cmd",
+  "dgpu_disable", "gpu_mux_mode", "egpu_enable",
+};
+
+typedef struct
+{
+  char *path;          /* sysfs file to re-read */
+  GtkWidget *label;    /* value label */
+  int kind;            /* INFO_RAW, INFO_RPM, INFO_PCT, INFO_TEMP10 */
+} AsusInfoEntry;
+
+enum { INFO_RAW = 0, INFO_RPM, INFO_PCT, INFO_TEMP10 };
+
+static gboolean
+asus_fw_denied (const char *name)
+{
+  for (size_t i = 0; i < G_N_ELEMENTS (asus_fw_denylist); i++)
+    if (g_strcmp0 (name, asus_fw_denylist[i]) == 0)
+      return TRUE;
+  return FALSE;
+}
+
+/* Title from the sysfs directory name; display_name is a description and
+   becomes the subtitle. */
+static char *
+asus_fw_title (const char *dir_name)
+{
+  char *s = g_strdup (dir_name);
+  for (char *p = s; *p; p++)
+    if (*p == '_')
+      *p = ' ';
+  if (s[0])
+    s[0] = g_ascii_toupper (s[0]);
+  return s;
+}
+
+static gboolean
+sysfs_mode_writable (const char *path)
+{
+  struct stat st;
+  if (stat (path, &st) != 0)
+    return FALSE;
+  return (st.st_mode & 0222) != 0;
+}
+
+static void
+asus_fw_write (HardwarePage *page, const char *path, const char *value)
+{
+  char *detail = NULL;
+  if (!epi_asus_write (path, value, &detail))
+    dashboard_show_error_toast (tr ("Could not apply the setting."), detail);
+  g_free (detail);
+
+  /* Some attributes only take effect after a reboot; surface that. */
+  if (page->asus_fw_pending)
+    {
+      char *v = epi_asus_read (
+        "/sys/class/firmware-attributes/asus-armoury/attributes/pending_reboot");
+      gboolean pending = v && g_strcmp0 (v, "1") == 0;
+      g_free (v);
+      gtk_widget_set_visible (page->asus_fw_pending, pending);
+    }
+}
+
+static void
+on_fw_enum_changed (GtkDropDown *dd, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  HardwarePage *page = data;
+  const char *path = g_object_get_data (G_OBJECT (dd), "asus-fw-path");
+  const char *const *values = g_object_get_data (G_OBJECT (dd), "asus-fw-values");
+  if (!path || !values)
+    return;
+
+  guint n = 0;
+  while (values[n])
+    n++;
+  guint sel = gtk_drop_down_get_selected (dd);
+  if (sel >= n)
+    return;
+
+  asus_fw_write (page, path, values[sel]);
+}
+
+static void
+on_fw_int_changed (AdwSpinRow *row, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  HardwarePage *page = data;
+  const char *path = g_object_get_data (G_OBJECT (row), "asus-fw-path");
+  if (!path)
+    return;
+
+  char *val = g_strdup_printf ("%d", (int) adw_spin_row_get_value (row));
+  asus_fw_write (page, path, val);
+  g_free (val);
+}
+
+/* Split a `possible_values` file: the ABI separates entries with ';', some
+   drivers use newlines. Returns a NULL-terminated strv. */
+static char **
+split_possible_values (const char *raw)
+{
+  char *copy = g_strdup (raw);
+  gchar **parts = NULL;
+
+  if (strchr (copy, ';'))
+    parts = g_strsplit (copy, ";", -1);
+  else if (strchr (copy, '\n'))
+    parts = g_strsplit (copy, "\n", -1);
+  else
+    parts = g_strsplit_set (copy, " \t", -1);
+  g_free (copy);
+
+  /* Trim and drop empties */
+  GPtrArray *items = g_ptr_array_new ();
+  for (int i = 0; parts && parts[i]; i++)
+    {
+      g_strstrip (parts[i]);
+      if (parts[i][0])
+        g_ptr_array_add (items, g_strdup (parts[i]));
+    }
+  g_strfreev (parts);
+  g_ptr_array_add (items, NULL);
+  return (char **) g_ptr_array_free (items, FALSE);
+}
+
+static void
+build_fw_attribute_rows (HardwarePage *page, GtkWidget *box)
+{
+  const char *base = "/sys/class/firmware-attributes/asus-armoury/attributes";
+  char **attrs = epi_asus_list_dir (base);
+  if (!attrs)
+    return;
+
+  for (int i = 0; attrs[i]; i++)
+    {
+      if (asus_fw_denied (attrs[i]))
+        continue;
+
+      char *adir = g_build_filename (base, attrs[i], NULL);
+      char *type_path = g_build_filename (adir, "type", NULL);
+      char *cur_path = g_build_filename (adir, "current_value", NULL);
+      char *disp_path = g_build_filename (adir, "display_name", NULL);
+
+      char *type = epi_asus_read (type_path);
+      char *cur = epi_asus_read (cur_path);
+      char *disp = epi_asus_read (disp_path);
+
+      if (type && cur)
+        {
+          char *title = asus_fw_title (attrs[i]);
+          gboolean writable = sysfs_mode_writable (cur_path);
+
+          if (g_strcmp0 (type, "integer") == 0 && writable)
+            {
+              char *min_p = g_build_filename (adir, "min_value", NULL);
+              char *max_p = g_build_filename (adir, "max_value", NULL);
+              char *inc_p = g_build_filename (adir, "scalar_increment", NULL);
+              char *min_s = epi_asus_read (min_p);
+              char *max_s = epi_asus_read (max_p);
+              char *inc_s = epi_asus_read (inc_p);
+              g_free (min_p); g_free (max_p); g_free (inc_p);
+
+              if (min_s && max_s)
+                {
+                  double min = g_ascii_strtod (min_s, NULL);
+                  double max = g_ascii_strtod (max_s, NULL);
+                  double inc = inc_s ? g_ascii_strtod (inc_s, NULL) : 1.0;
+                  if (inc <= 0)
+                    inc = 1.0;
+
+                  AdwSpinRow *row = ADW_SPIN_ROW (
+                    adw_spin_row_new_with_range (min, max, inc));
+                  adw_preferences_row_set_title (
+                    ADW_PREFERENCES_ROW (row), title);
+                  if (disp)
+                    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), disp);
+                  adw_spin_row_set_digits (row, 0);
+                  adw_spin_row_set_value (row, g_ascii_strtod (cur, NULL));
+                  g_object_set_data_full (G_OBJECT (row), "asus-fw-path",
+                    g_strdup (cur_path), g_free);
+                  g_signal_connect (row, "value-changed",
+                    G_CALLBACK (on_fw_int_changed), page);
+                  adw_expander_row_add_row (ADW_EXPANDER_ROW (box), 
+                    GTK_WIDGET (row));
+                }
+              else
+                {
+                  g_free (min_s); g_free (max_s); g_free (inc_s);
+                  goto read_only_row;
+                }
+              g_free (min_s); g_free (max_s); g_free (inc_s);
+            }
+          else if (g_strcmp0 (type, "enumeration") == 0 && writable)
+            {
+              char *pv_path = g_build_filename (adir, "possible_values", NULL);
+              char *pv = epi_asus_read (pv_path);
+              g_free (pv_path);
+
+              char **values = pv ? split_possible_values (pv) : NULL;
+              g_free (pv);
+
+              if (values && values[0])
+                {
+                  GtkStringList *list = gtk_string_list_new (
+                    (const char * const *) values);
+                  GtkWidget *dd = gtk_drop_down_new (G_LIST_MODEL (list), NULL);
+                  gtk_widget_set_valign (dd, GTK_ALIGN_CENTER);
+
+                  for (int v = 0; values[v]; v++)
+                    if (g_strcmp0 (values[v], cur) == 0)
+                      {
+                        gtk_drop_down_set_selected (GTK_DROP_DOWN (dd), v);
+                        break;
+                      }
+
+                  g_object_set_data_full (G_OBJECT (dd), "asus-fw-path",
+                    g_strdup (cur_path), g_free);
+                  g_object_set_data_full (G_OBJECT (dd), "asus-fw-values",
+                    values, (GDestroyNotify) g_strfreev);
+
+                  AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+                  adw_preferences_row_set_title (
+                    ADW_PREFERENCES_ROW (row), title);
+                  if (disp)
+                    adw_action_row_set_subtitle (row, disp);
+                  adw_action_row_add_suffix (row, dd);
+                  adw_action_row_set_activatable_widget (row, dd);
+                  g_signal_connect (dd, "notify::selected",
+                    G_CALLBACK (on_fw_enum_changed), page);
+                  adw_expander_row_add_row (ADW_EXPANDER_ROW (box),
+                    GTK_WIDGET (row));
+                }
+              else
+                {
+                  g_strfreev (values);
+                  goto read_only_row;
+                }
+            }
+          else
+            {
+read_only_row:
+              AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+              adw_preferences_row_set_title (
+                ADW_PREFERENCES_ROW (row), title);
+              if (disp)
+                adw_action_row_set_subtitle (row, disp);
+              GtkWidget *val_lbl = gtk_label_new (cur);
+              gtk_widget_add_css_class (val_lbl, "dim-label");
+              gtk_widget_set_halign (val_lbl, GTK_ALIGN_END);
+              adw_action_row_add_suffix (row, val_lbl);
+              adw_expander_row_add_row (ADW_EXPANDER_ROW (box),
+                GTK_WIDGET (row));
+            }
+          g_free (title);
+        }
+
+      g_free (type);
+      g_free (cur);
+      g_free (disp);
+      g_free (type_path);
+      g_free (cur_path);
+      g_free (disp_path);
+      g_free (adir);
+    }
+  g_strfreev (attrs);
+}
+
+/* Append a live-refreshed info row (path → label) to `box` (an expander).
+   `badge` marks rows that sit directly inside a non-ASUS group; rows below
+   an already badged sub-expander do not repeat the tag. */
+static void
+add_info_row (HardwarePage *page, GtkWidget *box, const char *title,
+  const char *path, int kind, gboolean badge)
+{
+  char *value = epi_asus_read (path);
+  AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
+  if (badge)
+    adw_action_row_add_prefix (row, epi_asus_badge ());
+  GtkWidget *lbl = gtk_label_new (value ? value : "—");
+  gtk_widget_add_css_class (lbl, "dim-label");
+  gtk_widget_set_halign (lbl, GTK_ALIGN_END);
+  adw_action_row_add_suffix (row, lbl);
+  adw_expander_row_add_row (ADW_EXPANDER_ROW (box), GTK_WIDGET (row));
+  g_free (value);
+
+  if (!page->asus_info_entries)
+    page->asus_info_entries = g_ptr_array_new_with_free_func (g_free);
+  AsusInfoEntry *e = g_new0 (AsusInfoEntry, 1);
+  e->path = g_strdup (path);
+  e->label = lbl;
+  e->kind = kind;
+  g_ptr_array_add (page->asus_info_entries, e);
+}
+
+static void
+refresh_info_entry (AsusInfoEntry *e)
+{
+  char *v = epi_asus_read (e->path);
+  if (!v)
+    {
+      gtk_label_set_text (GTK_LABEL (e->label), "—");
+      return;
+    }
+
+  char buf[64];
+  switch (e->kind)
+    {
+    case INFO_RPM:
+      g_snprintf (buf, sizeof (buf), "%s RPM", v);
+      gtk_label_set_text (GTK_LABEL (e->label), buf);
+      break;
+    case INFO_PCT:
+      g_snprintf (buf, sizeof (buf), "%s%%", v);
+      gtk_label_set_text (GTK_LABEL (e->label), buf);
+      break;
+    case INFO_TEMP10:
+      g_snprintf (buf, sizeof (buf), "%.1f °C", g_ascii_strtod (v, NULL) / 10.0);
+      gtk_label_set_text (GTK_LABEL (e->label), buf);
+      break;
+    default:
+      gtk_label_set_text (GTK_LABEL (e->label), v);
+      break;
+    }
+  g_free (v);
+}
+
+static gboolean
+asus_info_tick (gpointer data)
+{
+  HardwarePage *page = data;
+  if (page->asus_info_entries)
+    for (guint i = 0; i < page->asus_info_entries->len; i++)
+      refresh_info_entry (g_ptr_array_index (page->asus_info_entries, i));
+  return G_SOURCE_CONTINUE;
+}
+
+void
+hw_detail_start_asus_monitor (HardwarePage *page)
+{
+  if (page->asus_fan_timer == 0 && page->asus_info_entries
+      && page->asus_info_entries->len > 0)
+    page->asus_fan_timer = g_timeout_add_seconds (3, asus_info_tick, page);
+}
+
+static void
+on_charge_limit_changed (AdwSpinRow *row, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  HardwarePage *page = data;
+  if (!page->asus_batt_path)
+    return;
+
+  char *path = g_build_filename (page->asus_batt_path,
+    "charge_control_end_threshold", NULL);
+  char *val = g_strdup_printf ("%d", (int) adw_spin_row_get_value (row));
+
+  char *detail = NULL;
+  gboolean ok = epi_asus_write (path, val, &detail);
+  if (!ok)
+    dashboard_show_error_toast (tr ("Could not apply the setting."), detail);
+  else if (page->asus_charge_desc)
+    adw_action_row_set_subtitle (ADW_ACTION_ROW (page->asus_charge_spin),
+      tr ("Charging stops at the selected percentage."));
+
+  g_free (detail);
+  g_free (val);
+  g_free (path);
+}
+
+static void
+on_charge_full_clicked (GtkButton *btn, gpointer data)
+{
+  (void) btn;
+  HardwarePage *page = data;
+  if (!page->asus_batt_path)
+    return;
+
+  char *path = g_build_filename (page->asus_batt_path,
+    "charge_control_end_threshold", NULL);
+  char *detail = NULL;
+  if (epi_asus_write (path, "100", &detail))
+    {
+      if (page->asus_charge_spin)
+        adw_spin_row_set_value (ADW_SPIN_ROW (page->asus_charge_spin), 100);
+      dashboard_show_toast (tr ("Charging limit set to 100%"));
+    }
+  else
+    dashboard_show_error_toast (tr ("Could not apply the setting."), detail);
+
+  g_free (detail);
+  g_free (path);
+}
+
+/* Nested expander inside an existing management group: carries the ASUS
+   badge so exclusive platform options are recognizable at a glance. */
+static AdwExpanderRow *
+asus_add_sub_expander (AdwExpanderRow *parent, const char *title,
+  const char *subtitle)
+{
+  AdwExpanderRow *exp = ADW_EXPANDER_ROW (adw_expander_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (exp), title);
+  adw_expander_row_set_subtitle (exp, subtitle);
+  adw_action_row_add_prefix (ADW_ACTION_ROW (exp), epi_asus_badge ());
+  adw_expander_row_add_row (parent, GTK_WIDGET (exp));
+  return exp;
+}
+
+void
+hw_detail_build_asus_group (HardwarePage *page)
+{
+  AsusCaps *caps = page->asus;
+  if (!caps || !caps->is_asus)
+    return;
+
+  gboolean built = FALSE;
+
+  /* ---- Firmware attributes → Motherboard Management ---- */
+  if (caps->has_armoury && page->mobo_mgmt_exp)
+    {
+      AdwExpanderRow *exp = asus_add_sub_expander (page->mobo_mgmt_exp,
+        tr ("Firmware Attributes"),
+        tr ("BIOS-controlled options exposed by the kernel"));
+
+      page->asus_fw_pending = gtk_label_new (
+        tr ("A reboot is required to apply the last change."));
+      gtk_widget_add_css_class (page->asus_fw_pending, "warning");
+      gtk_label_set_wrap (GTK_LABEL (page->asus_fw_pending), TRUE);
+      gtk_widget_set_margin_start (page->asus_fw_pending, 12);
+      gtk_widget_set_margin_end (page->asus_fw_pending, 12);
+      gtk_widget_set_margin_top (page->asus_fw_pending, 6);
+      gtk_widget_set_visible (page->asus_fw_pending, FALSE);
+      adw_expander_row_add_row (exp, page->asus_fw_pending);
+
+      build_fw_attribute_rows (page, GTK_WIDGET (exp));
+      built = TRUE;
+    }
+
+  /* ---- Battery → Motherboard Management ---- */
+  if (caps->has_battery && page->mobo_mgmt_exp)
+    {
+      page->asus_batt_path = epi_asus_find_battery ();
+      if (page->asus_batt_path)
+        {
+          AdwExpanderRow *exp = asus_add_sub_expander (page->mobo_mgmt_exp,
+            tr ("Battery"), tr ("Charge limit and health"));
+
+          char *th_path = g_build_filename (page->asus_batt_path,
+            "charge_control_end_threshold", NULL);
+          char *cur = epi_asus_read (th_path);
+          if (cur && sysfs_mode_writable (th_path))
+            {
+              AdwSpinRow *spin = ADW_SPIN_ROW (
+                adw_spin_row_new_with_range (20, 100, 5));
+              adw_preferences_row_set_title (ADW_PREFERENCES_ROW (spin),
+                tr ("Charge limit"));
+              adw_action_row_set_subtitle (ADW_ACTION_ROW (spin),
+                tr ("Stop charging at this percentage to extend battery lifespan"));
+              adw_spin_row_set_digits (spin, 0);
+              adw_spin_row_set_value (spin, g_ascii_strtod (cur, NULL));
+              page->asus_charge_spin = GTK_WIDGET (spin);
+              g_signal_connect (spin, "value-changed",
+                G_CALLBACK (on_charge_limit_changed), page);
+              adw_expander_row_add_row (exp, GTK_WIDGET (spin));
+
+              AdwActionRow *full_row = ADW_ACTION_ROW (adw_action_row_new ());
+              adw_preferences_row_set_title (ADW_PREFERENCES_ROW (full_row),
+                tr ("Charge to 100% once"));
+              adw_action_row_set_subtitle (full_row,
+                tr ("Lift the limit for a single full charge."));
+              GtkWidget *full_btn = gtk_button_new_with_label (
+                tr ("Charge fully"));
+              gtk_widget_add_css_class (full_btn, "suggested-action");
+              gtk_widget_set_valign (full_btn, GTK_ALIGN_CENTER);
+              g_signal_connect (full_btn, "clicked",
+                G_CALLBACK (on_charge_full_clicked), page);
+              adw_action_row_add_suffix (full_row, full_btn);
+              adw_action_row_set_activatable_widget (full_row, full_btn);
+              adw_expander_row_add_row (exp, GTK_WIDGET (full_row));
+            }
+          g_free (cur);
+          g_free (th_path);
+
+          /* Live info: capacity, status, cycles, temperature */
+          char *p;
+          p = g_build_filename (page->asus_batt_path, "capacity", NULL);
+          add_info_row (page, GTK_WIDGET (exp), tr ("Capacity"), p,
+            INFO_PCT, FALSE);
+          g_free (p);
+          p = g_build_filename (page->asus_batt_path, "status", NULL);
+          add_info_row (page, GTK_WIDGET (exp), tr ("Status"), p,
+            INFO_RAW, FALSE);
+          g_free (p);
+          p = g_build_filename (page->asus_batt_path, "cycle_count", NULL);
+          if (g_file_test (p, G_FILE_TEST_EXISTS))
+            add_info_row (page, GTK_WIDGET (exp), tr ("Cycle count"), p,
+              INFO_RAW, FALSE);
+          g_free (p);
+          p = g_build_filename (page->asus_batt_path, "health", NULL);
+          if (g_file_test (p, G_FILE_TEST_EXISTS))
+            add_info_row (page, GTK_WIDGET (exp), tr ("Health"), p,
+              INFO_RAW, FALSE);
+          g_free (p);
+          p = g_build_filename (page->asus_batt_path, "temp", NULL);
+          if (g_file_test (p, G_FILE_TEST_EXISTS))
+            add_info_row (page, GTK_WIDGET (exp), tr ("Temperature"), p,
+              INFO_TEMP10, FALSE);
+          g_free (p);
+
+          built = TRUE;
+        }
+    }
+
+  /* ---- Fans: routed to the group of the hardware they control ---- */
+  if (caps->has_fan_hwmon)
+    {
+      GPtrArray *fans = epi_asus_collect_fans ();
+      AdwExpanderRow *mobo_fans = NULL;
+
+      for (guint i = 0; i < fans->len; i++)
+        {
+          const EpiFan *fan = g_ptr_array_index (fans, i);
+          AdwExpanderRow *dest = NULL;
+
+          if (fan->target == EPI_FAN_TARGET_CPU && page->cpu_page)
+            dest = page->cpu_page->control_exp;
+          else if (fan->target == EPI_FAN_TARGET_GPU)
+            dest = page->gpu_mgt_group;
+
+          if (!dest)
+            {
+              /* Board fan (or no better target): Motherboard Management. */
+              if (!page->mobo_mgmt_exp)
+                continue;
+              if (!mobo_fans)
+                mobo_fans = asus_add_sub_expander (page->mobo_mgmt_exp,
+                  tr ("Fans"), tr ("Live RPM readings"));
+              dest = mobo_fans;
+            }
+
+          /* Rows dropped straight into a CPU/GPU expander carry the badge;
+             the ones below the "Fans" sub-expander do not repeat it. */
+          add_info_row (page, GTK_WIDGET (dest), fan->title, fan->path,
+            INFO_RPM, dest != mobo_fans);
+          built = TRUE;
+        }
+      epi_asus_fans_free (fans);
+    }
+
+  if (built)
+    hw_detail_start_asus_monitor (page);
 }
 
 /* ====== Memory / Swap (vm sysctl) management ====== */
@@ -995,6 +1560,9 @@ hw_detail_show_motherboard (HardwarePage *page)
 
   /* Refresh SMBus status */
   refresh_smbus_status (page);
+
+  /* Live refresh of the ASUS info rows (fans, battery) */
+  hw_detail_start_asus_monitor (page);
 }
 
 /* Append one "label → value" row to a stick expander, skipping empty or

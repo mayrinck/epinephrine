@@ -12,7 +12,7 @@
         <property name="propagate-natural-height">True</property>
 
         <child>
-          <object class="GtkBox">
+          <object class="GtkBox" id="cpu_inner_box">
             <property name="orientation">vertical</property>
             <property name="spacing">12</property>
             <property name="margin-start">16</property>

@@ -35,6 +35,21 @@ O Epinephrine reúne monitoramento de hardware, tuning de performance e configur
   - Suporte a **ratbagd** via D-Bus API para configuração quando disponível.
   - Perfis de fábrica restauráveis (MMO, FPS, Produtividade).
 - **Controles (joystick)**: teste em tempo real com visual de botões/analógicos (layouts padrão e arcade), indicadores de input, botões extras (M1–M4) detectados por `EVIOCGBIT`, e nome/URL vindos de banco de dados.
+- **Bluetooth / Wireless** (portado do **BluFixer**): adaptadores USB Bluetooth e híbridos WiFi+Bluetooth entram na lista de dispositivos com ícone próprio e uma página de detalhe contendo:
+  - **Device Tech Sheet**: nome, fabricante possível (por VID), Hardware ID, versão Bluetooth (via `bluetoothctl` → `btmgmt` → `hciconfig`), tecnologia da placa, versão WiFi, faixa de rede, licença PlayStation e link para o manual do produto (regras de VID:PID idênticas ao BluFixer).
+  - **System Fixes**: *energy fix* (CSR), modo dual (Barrot/generic), pareamento legacy e ERTM — todos revertíveis.
+  - **Exclusive Fixes**: firmware Realtek RTL8761B (instalação local da base embutida ou download da fonte oficial, com diálogo de preferência e "Remember my choice"), regra udev do dongle Guitar Hero Live (`12ba:0100`) e firmware Broadcom/Cypress `b43` (pacote do gerenciador detectado).
+  - **Immediate Actions**: `rfkill unblock` + `bluetoothctl power on`, usuário no grupo `lp`, limpeza do cache em `/var/lib/bluetooth` (com confirmação) e restart do serviço Bluetooth.
+  - Cada correção tem um botão **info** com diálogo explicativo (o que é, por que causa o problema e qual comando é executado) traduzido em **en/pt/es**, e os comandos são executados pelo helper privilegiado em uma thread, com toast de sucesso ou overlay de erro padrão.
+
+#### Recursos ASUS (detectados automaticamente em máquinas ASUS)
+As opções exclusivas **não formam um grupo à parte**: elas aparecem dentro dos grupos já existentes de cada dispositivo, e cada uma carrega um selo em pílula **ASUS** para se destacar.
+- **Placa-mãe** (em *Motherboard Management*): atributos de firmware (`asus-armoury`) como switches/valores da BIOS, limite de carga da bateria (20–100% + "carregar 100% uma vez") e informações ao vivo (ciclos, saúde, temperatura).
+- **CPU** (em *CPU Management*): perfis da plataforma (`platform_profile` ou `throttle_thermal_policy` — silencioso/equilibrado/desempenho), troca automática para perfil econômico na bateria e sincronização opcional do `energy_performance_preference`.
+- **GPU** (em *GPU Management*): *Graphics Mode* falando com o daemon **supergfxd** via D-Bus (Hybrid, Integrated, VFIO, MUX ASUS, eGPU…), com aviso de logout/reinício quando exigido e botão de instalação do `supergfxctl` se ausente.
+- **Teclado** (em *Lighting Controls*): modos embutidos do Aura RGB (estático, respiração, onda arco-íris…), zonas, cores primária/secundária, velocidade, direção e brilho — escrito diretamente no teclado via `hidraw` (módulo `epi-hidraw`), sem depender de daemon.
+- **Ventoinhas**: cada leitura de RPM aparece no grupo do hardware que ela controla (drivers `xe`/`amdgpu`/`nvidia` na GPU, `k10temp`/`coretemp`/`zenpower` na CPU, `asus`/`ec`/`nct*` na placa-mãe).
+- Nenhuma dessas opções aparece em máquinas não-ASUS: a interface permanece exatamente a mesma de antes.
 
 ### Utilities (Utilitários)
 - **Gamescope**: gerador visual de comando (`--nested`, resolução, refresh, HDR, scaler/filter, sharpness, VRR, backend, ReShade, e muito mais), com copiar/salvar/restaurar.
@@ -100,6 +115,7 @@ sudo pacman -S meson gtk4 libadwaita fontconfig
 | `libinput` | Detecção de DPI do mouse |
 | `nvidia-smi` | Gerenciamento de GPU NVIDIA |
 | `ratbagd` | Configuração de mice gamer via D-Bus |
+| `supergfxd` | Gerenciamento de modo de GPU (Graphics Mode) em ASUS |
 | `pkexec` | Operações privilegiadas (instalação de utilitários, tuning) |
 | `curl` | Refresh do banco usb.ids |
 
@@ -134,11 +150,21 @@ epinephrine/
 │   ├── command-builder.c       # Gerador de comando do Gamescope
 │   ├── epi-privilege.c         # Execução privilegiada via pkexec
 │   ├── epi-ratbagd.c/h         # Integração com ratbagd via D-Bus
+│   ├── epi-hidraw.c            # Helper root para escrita em hidraw (Aura RGB)
+│   ├── epi-asus.c/h            # Detecção de capacidades ASUS (DMI/WMI/Aura)
+│   ├── epi-supergfx.c/h        # Cliente D-Bus do supergfxd (modo de GPU)
 │   ├── epi-i18n.c/h            # Internacionalização
 │   ├── usb-ids.c               # Banco usb.ids (sistema + refresh online)
 │   └── pages/                  # Páginas do app (dashboard, games, hardware, ...)
 └── BUILDING.md                 # Guia de build detalhado
 ```
+
+## Créditos e licenças de terceiros
+
+O suporte ASUS foi implementado a partir da interface pública de projetos
+abertos, sem cópia de código. Consulte [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+para a lista completa (asusctl e supergfxctl — MPL-2.0; ArmouryCrate-Linux — MIT)
+e o que foi derivado de cada um.
 
 ## Como contribuir
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <adwaita.h>
+#include "../epi-asus.h"
 
 G_BEGIN_DECLS
 
@@ -88,6 +89,7 @@ typedef struct
   AdwPreferencesGroup *vulns_group;
 
   /* CPU control */
+  AdwExpanderRow *control_exp;     /* "CPU Management" expander (ui id) */
   GtkWidget *governor_dropdown;
   AdwActionRow *governor_row;
   AdwActionRow *cur_freq_row;
@@ -101,11 +103,31 @@ typedef struct
   /* /proc/stat previous values for usage calculation */
   uint64_t prev_idle;
   uint64_t prev_total;
+
+  /* === ASUS performance profile (added after capability detection) === */
+  GtkWidget *content_box;           /* inner box of the page (ui id) */
+  GtkWidget *asus_profile_dd;      /* GtkDropDown over platform profiles */
+  AdwActionRow *asus_profile_row;
+  AdwSwitchRow *asus_auto_switch;  /* power-saving profile on battery */
+  AdwSwitchRow *asus_epp_switch;   /* sync energy_performance_preference */
+  char **asus_profile_values;     /* sysfs values matching dropdown items */
+  int n_asus_profiles;
+  int asus_profile_source;         /* 0 none, 1 platform_profile, 2 throttle */
+  gboolean asus_updating;          /* guard against signal feedback */
+  char *asus_ac_profile;           /* profile restored when back on AC */
+  gboolean asus_on_ac;             /* last known AC state */
+  guint asus_ac_timer;             /* AC/battery monitor */
 } CpuPage;
 
 CpuPage *cpu_page_new (void);
 void     cpu_monitor_start  (CpuPage *page);
 void     cpu_monitor_stop   (CpuPage *page);
 void     cpu_monitor_restart (CpuPage *page);
+
+/* Add the ASUS platform options (performance profile, power-saving
+   switches) as rows inside the existing CPU management expander, each one
+   carrying the ASUS badge. Called once after epi_asus_detect(); no-op when
+   the platform has no profile source. */
+void cpu_build_asus_profile_group (CpuPage *page, const AsusCaps *caps);
 
 G_END_DECLS

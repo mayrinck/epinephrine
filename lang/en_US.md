@@ -33,12 +33,95 @@
 | 12 Mb/s (Full Speed) | 12 Mb/s (Full Speed) |
 | 3D_FULL_SCREEN | 3D_FULL_SCREEN |
 | ? | ? |
+| A reboot is required to apply the last change. | A reboot is required to apply the last change. |
+| ASUS MUX (dGPU) | ASUS MUX (dGPU) |
+| ASUS eGPU | ASUS eGPU |
 | About | About |
 | Acceleration and Speed | Acceleration and Speed |
 | Acceleration Profile | Acceleration Profile |
 | Active (after reboot) | Active (after reboot) |
 | Active (current boot) | Active (current boot) |
 | Active (temporary, will be lost on reboot) | Active (temporary, will be lost on reboot) |
+| Align the kernel's energy_performance_preference with the profile | Align the kernel's energy_performance_preference with the profile |
+| All zones | All zones |
+| Applied immediately; a logout or reboot may be required | Applied immediately; a logout or reboot may be required |
+| BIOS-controlled options exposed by the kernel | BIOS-controlled options exposed by the kernel |
+| Balanced | Balanced |
+| Battery | Battery |
+| Breathing | Breathing |
+| Brightness | Brightness |
+| Capacity | Capacity |
+| Center-left keys | Center-left keys |
+| Center-right keys | Center-right keys |
+| Charge fully | Charge fully |
+| Charge limit | Charge limit |
+| Charge limit and health | Charge limit and health |
+| Charge to 100% once | Charge to 100% once |
+| Charging limit set to 100% | Charging limit set to 100% |
+| Charging stops at the selected percentage. | Charging stops at the selected percentage. |
+| Choose a colour | Choose a colour |
+| Comet | Comet |
+| Could not apply the setting. | Could not apply the setting. |
+| Could not install the package. | Could not install the package. |
+| Could not reach the supergfxd daemon. | Could not reach the supergfxd daemon. |
+| Current mode | Current mode |
+| Cycle count | Cycle count |
+| Direction | Direction |
+| Down | Down |
+| Fans | Fans |
+| Firmware Attributes | Firmware Attributes |
+| Flash | Flash |
+| Graphics Mode | Graphics Mode |
+| Graphics mode applied. | Graphics mode applied. |
+| Health | Health |
+| Highlight | Highlight |
+| Hybrid | Hybrid |
+| Integrated only | Integrated only |
+| Laser | Laser |
+| Left keys | Left keys |
+| Lift the limit for a single full charge. | Lift the limit for a single full charge. |
+| Light bar (left) | Light bar (left) |
+| Light bar (right) | Light bar (right) |
+| Live RPM readings | Live RPM readings |
+| Log out to apply the new graphics mode. | Log out to apply the new graphics mode. |
+| Logo | Logo |
+| Medium | Medium |
+| Mode | Mode |
+| NVIDIA (no modeset) | NVIDIA (no modeset) |
+| No package manager detected. Install supergfxctl manually. | No package manager detected. Install supergfxctl manually. |
+| Off | Off |
+| Platform profile | Platform profile |
+| Power Saving | Power Saving |
+| Power saving on battery | Power saving on battery |
+| Preferred mode | Preferred mode |
+| Primary colour | Primary colour |
+| Pulse | Pulse |
+| Quiet | Quiet |
+| Rain | Rain |
+| Rainbow cycle | Rainbow cycle |
+| Rainbow wave | Rainbow wave |
+| Reboot to apply the new graphics mode. | Reboot to apply the new graphics mode. |
+| Right keys | Right keys |
+| Ripple | Ripple |
+| Secondary colour | Secondary colour |
+| Silent | Silent |
+| Silent, balanced or performance modes | Silent, balanced or performance modes |
+| Star | Star |
+| Start | Start |
+| Static | Static |
+| Status | Status |
+| Stop charging at this percentage to extend battery lifespan | Stop charging at this percentage to extend battery lifespan |
+| Switch to the quiet profile when unplugged | Switch to the quiet profile when unplugged |
+| Sync energy preference | Sync energy preference |
+| The change needs a session restart to take effect. | The change needs a session restart to take effect. |
+| The daemon did not report any supported mode. | The daemon did not report any supported mode. |
+| The keyboard rejected the Aura packet. | The keyboard rejected the Aura packet. |
+| Thermal policy of the ASUS WMI driver | Thermal policy of the ASUS WMI driver |
+| Up | Up |
+| Used by breathing, pulse and similar effects | Used by breathing, pulse and similar effects |
+| Used by the rainbow wave effect | Used by the rainbow wave effect |
+| VFIO passthrough | VFIO passthrough |
+| Zone | Zone |
 | adaptive | adaptive |
 | Adaptive Sync | Adaptive Sync |
 | Add | Add |
@@ -658,6 +741,8 @@
 | Upscaler filter type | Upscaler filter type |
 | Upside Down | Upside Down |
 | Usage | Usage |
+| supergfxctl installed successfully. | supergfxctl installed successfully. |
+| supergfxd is not installed on your system. | supergfxd is not installed on your system. |
 | userspace | userspace |
 | Utilities | Utilities |
 | Variable Rate Shading | Variable Rate Shading |
@@ -784,3 +869,153 @@
 | Hydra Classics | Hydra Classics |
 | Imported %d game from Hydra | Imported %d game from Hydra |
 | Imported %d games from Hydra | Imported %d games from Hydra |
+
+| Yes, for PlayStation®3 | Yes, for PlayStation®3 |
+| Yes, for PlayStation®5 | Yes, for PlayStation®5 |
+| Yes, for PlayStation®4 | Yes, for PlayStation®4 |
+| Yes, for PlayStation®4 and PC | Yes, for PlayStation®4 and PC |
+| Bluetooth Device | Bluetooth Device |
+| Command | Command |
+| Exit code | Exit code |
+| An error occurred during execution of the above command. Check if the Bluetooth service is active and if you have superuser permissions. | An error occurred during execution of the above command. Check if the Bluetooth service is active and if you have superuser permissions. |
+| Elevation unavailable | Elevation unavailable |
+| No elevation method found (pkexec/sudo). Fixes will not work. | No elevation method found (pkexec/sudo). Fixes will not work. |
+| Realtek firmware installed! | Realtek firmware installed! |
+| Download error. | Download error. |
+| Broadcom firmware installed! | Broadcom firmware installed! |
+| Error installing firmware. | Error installing firmware. |
+| Package manager not recognized. | Package manager not recognized. |
+| Choose firmware source | Choose firmware source |
+| Choose how to obtain the firmware for this device: | Choose how to obtain the firmware for this device: |
+| Uses bundled firmware files from the application database. | Uses bundled firmware files from the application database. |
+| Downloads firmware from the official source on the internet. | Downloads firmware from the official source on the internet. |
+| Note: Bundled firmware may be outdated. Prefer downloading from the internet for the latest version. | Note: Bundled firmware may be outdated. Prefer downloading from the internet for the latest version. |
+| Remember my choice | Remember my choice |
+| Local database | Local database |
+| Download from internet | Download from internet |
+| /var/lib/bluetooth not found | /var/lib/bluetooth not found |
+| Device cache cleared! | Device cache cleared! |
+| Error clearing cache. | Error clearing cache. |
+| Clear device cache | Clear device cache |
+| All paired devices will be removed and will need to be paired again. | All paired devices will be removed and will need to be paired again. |
+| The system stores information about previously paired devices in /var/lib/bluetooth/[MAC]/[device]/. If a device has been reset or its service profile has changed, this old cache can cause errors like "Protocol not supported" or "Connection Refused". | The system stores information about previously paired devices in /var/lib/bluetooth/[MAC]/[device]/. If a device has been reset or its service profile has changed, this old cache can cause errors like "Protocol not supported" or "Connection Refused". |
+| Clear | Clear |
+| CSR Power config reverted! | CSR Power config reverted! |
+| Error reverting. | Error reverting. |
+| CSR Power config applied! | CSR Power config applied! |
+| Error applying. | Error applying. |
+| Dual mode reverted! | Dual mode reverted! |
+| Error reverting dual mode. | Error reverting dual mode. |
+| Dual mode enabled! | Dual mode enabled! |
+| Error enabling dual mode. | Error enabling dual mode. |
+| Legacy pairing disabled! | Legacy pairing disabled! |
+| Legacy pairing enabled! | Legacy pairing enabled! |
+| ERTM re-enabled! | ERTM re-enabled! |
+| ERTM disabled! | ERTM disabled! |
+| Error disabling ERTM. | Error disabling ERTM. |
+| Realtek firmware removed! | Realtek firmware removed! |
+| Error removing. | Error removing. |
+| GH Live udev rule removed! | GH Live udev rule removed! |
+| Error removing udev rule. | Error removing udev rule. |
+| GH Live udev rule applied! | GH Live udev rule applied! |
+| Error applying udev rule. | Error applying udev rule. |
+| Antenna unlocked! | Antenna unlocked! |
+| Execution error. | Execution error. |
+| Added to lp group! Restart session. | Added to lp group! Restart session. |
+| Error adding permissions. | Error adding permissions. |
+| Service restarted! | Service restarted! |
+| Error restarting. | Error restarting. |
+| Got it | Got it |
+| CSR Power Fix (Connection/Reconnection) | CSR Power Fix (Connection/Reconnection) |
+| Bluetooth devices with CSR (Cambridge Silicon Radio) chipsets have a low-power mode that, after initial pairing, keeps the BLE profile active. This prevents new profiles (such as A2DP for audio) from being negotiated correctly, resulting in: | Bluetooth devices with CSR (Cambridge Silicon Radio) chipsets have a low-power mode that, after initial pairing, keeps the BLE profile active. This prevents new profiles (such as A2DP for audio) from being negotiated correctly, resulting in: |
+| • No audio after reconnecting | • No audio after reconnecting |
+| • Device shows "Connected" but no service | • Device shows "Connected" but no service |
+| • Connection drops after seconds | • Connection drops after seconds |
+| This fix disables the CSR driver's power-saving mode via the btusb.enable_autosuspend=0 parameter, forcing the chip to keep all profiles active. | This fix disables the CSR driver's power-saving mode via the btusb.enable_autosuspend=0 parameter, forcing the chip to keep all profiles active. |
+| Command executed: | Command executed: |
+| Technical details: | Technical details: |
+| The enable_autosuspend parameter controls whether the btusb driver allows the hardware to enter D3 (suspended) state when there is no traffic. CSR Bluetooth chips are particularly affected because their firmware does not correctly renegotiate profiles when leaving the suspended state. | The enable_autosuspend parameter controls whether the btusb driver allows the hardware to enter D3 (suspended) state when there is no traffic. CSR Bluetooth chips are particularly affected because their firmware does not correctly renegotiate profiles when leaving the suspended state. |
+| Enable Bluetooth Dual Mode (Barrot/Generic) | Enable Bluetooth Dual Mode (Barrot/Generic) |
+| Many older Barrot or clone dongles report to Linux that they support only classic Bluetooth (BR/EDR), disabling BLE device scanning to save chip processing bandwidth. This prevents low-energy devices such as mice, keyboards, and IoT sensors from being detected. | Many older Barrot or clone dongles report to Linux that they support only classic Bluetooth (BR/EDR), disabling BLE device scanning to save chip processing bandwidth. This prevents low-energy devices such as mice, keyboards, and IoT sensors from being detected. |
+| This fix forces ControllerMode=dual in the Bluetooth configuration, enabling both classic (BR/EDR) and low-energy (BLE) modes simultaneously. It requires the Energy fix to be active first. | This fix forces ControllerMode=dual in the Bluetooth configuration, enabling both classic (BR/EDR) and low-energy (BLE) modes simultaneously. It requires the Energy fix to be active first. |
+| Commands executed: | Commands executed: |
+| Note: After applying, the Bluetooth service is restarted automatically. Dual mode allows both classic and BLE devices to be discovered. | Note: After applying, the Bluetooth service is restarted automatically. Dual mode allows both classic and BLE devices to be discovered. |
+| Legacy Bluetooth Compatibility Mode | Legacy Bluetooth Compatibility Mode |
+| Since BlueZ 5.x, SSP (Secure Simple Pairing) mode is the default. However, older devices (manufactured before 2014) do not support SSP and simply refuse to pair or connect. | Since BlueZ 5.x, SSP (Secure Simple Pairing) mode is the default. However, older devices (manufactured before 2014) do not support SSP and simply refuse to pair or connect. |
+| This fix enables legacy security mode in the Bluetooth daemon, allowing older devices to pair and connect normally. | This fix enables legacy security mode in the Bluetooth daemon, allowing older devices to pair and connect normally. |
+| Note: In both cases the bluetooth service is restarted automatically to apply the changes. | Note: In both cases the bluetooth service is restarted automatically to apply the changes. |
+| ERTM Fix (Enhanced Re-Transmission Mode) | ERTM Fix (Enhanced Re-Transmission Mode) |
+| ERTM is a Bluetooth protocol feature that ensures reliable data delivery via retransmission. In some chipsets, especially Intel and Broadcom, the ERTM implementation is problematic and causes: | ERTM is a Bluetooth protocol feature that ensures reliable data delivery via retransmission. In some chipsets, especially Intel and Broadcom, the ERTM implementation is problematic and causes: |
+| • Failure to connect audio devices (A2DP) | • Failure to connect audio devices (A2DP) |
+| • Connection drops when playing media | • Connection drops when playing media |
+| • "Connection Reset by Peer" error in syslog | • "Connection Reset by Peer" error in syslog |
+| This fix disables ERTM globally in the Bluetooth driver, forcing the use of basic L2CAP mode which is more compatible. | This fix disables ERTM globally in the Bluetooth driver, forcing the use of basic L2CAP mode which is more compatible. |
+| Realtek Bluetooth Firmware | Realtek Bluetooth Firmware |
+| Realtek chipsets (especially RTL8761B, RTL8821CE, RTL8822CU) may not work correctly without proprietary firmware. Distributions focused on free software, such as Debian and Fedora, do not include these files. | Realtek chipsets (especially RTL8761B, RTL8821CE, RTL8822CU) may not work correctly without proprietary firmware. Distributions focused on free software, such as Debian and Fedora, do not include these files. |
+| This fix installs the Realtek firmware on the system, allowing the chip to be correctly initialized by the btusb driver. | This fix installs the Realtek firmware on the system, allowing the chip to be correctly initialized by the btusb driver. |
+| Install command: | Install command: |
+| Attention: Installation requires administrative access. The firmware will be extracted and loaded automatically. | Attention: Installation requires administrative access. The firmware will be extracted and loaded automatically. |
+| Fix Read Permission Failure (Guitar Hero Live) | Fix Read Permission Failure (Guitar Hero Live) |
+| The Guitar Hero Live dongle (12ba:0100) is recognized by the system and the LED indicates the guitar is synced, but games and mapping software cannot read any button inputs due to permission restrictions on the HID raw device. | The Guitar Hero Live dongle (12ba:0100) is recognized by the system and the LED indicates the guitar is synced, but games and mapping software cannot read any button inputs due to permission restrictions on the HID raw device. |
+| This fix creates a udev rule that grants read/write access to all users for this specific device, and reloads the udev rules so that the permission change takes effect immediately. | This fix creates a udev rule that grants read/write access to all users for this specific device, and reloads the udev rules so that the permission change takes effect immediately. |
+| Note: After applying, unplug and replug the dongle (or reconnect the device) for the rule to take effect. | Note: After applying, unplug and replug the dongle (or reconnect the device) for the rule to take effect. |
+| Broadcom / Cypress Firmware (b43) | Broadcom / Cypress Firmware (b43) |
+| Broadcom / Cypress Bluetooth devices depend on proprietary firmware that is removed from distributions like Debian due to licensing issues. Without these files, the hardware does not initialize correctly and may not even be detected by the system. | Broadcom / Cypress Bluetooth devices depend on proprietary firmware that is removed from distributions like Debian due to licensing issues. Without these files, the hardware does not initialize correctly and may not even be detected by the system. |
+| This fix installs the b43 firmware package necessary for Broadcom chipset operation. | This fix installs the b43 firmware package necessary for Broadcom chipset operation. |
+| RFKILL Electrical Unblock (Airplane Mode) | RFKILL Electrical Unblock (Airplane Mode) |
+| Executes a direct hardware command to break software locks (Soft Blocks) that persist even when the user tries to activate Bluetooth through their desktop environment's native settings. | Executes a direct hardware command to break software locks (Soft Blocks) that persist even when the user tries to activate Bluetooth through their desktop environment's native settings. |
+| Bluetooth Service Restart | Bluetooth Service Restart |
+| Forces the system service to tear down and rebuild the entire Bluetooth stack. This clears corrupted memory buffers and forces immediate loading of any configuration file changes made. | Forces the system service to tear down and rebuild the entire Bluetooth stack. This clears corrupted memory buffers and forces immediate loading of any configuration file changes made. |
+| Bluetooth Group Permissions | Bluetooth Group Permissions |
+| On minimal installations, the logged-in user may not belong to the lp group, which grants access to the Bluetooth D-Bus socket. This causes the Bluetooth icon to appear in the tray, but no devices can pair or connect. | On minimal installations, the logged-in user may not belong to the lp group, which grants access to the Bluetooth D-Bus socket. This causes the Bluetooth icon to appear in the tray, but no devices can pair or connect. |
+| This action adds the current user to the lp group, resolving the permission problem. | This action adds the current user to the lp group, resolving the permission problem. |
+| Important: After execution, you need to restart the session (logout and login) for the new permissions to take effect. | Important: After execution, you need to restart the session (logout and login) for the new permissions to take effect. |
+| Bluetooth Device Cache Cleanup | Bluetooth Device Cache Cleanup |
+| This action stops the Bluetooth service, removes all device cache folders, and restarts the service, forcing a clean pairing from scratch. | This action stops the Bluetooth service, removes all device cache folders, and restarts the service, forcing a clean pairing from scratch. |
+| Attention: All paired devices will be removed and will need to be paired again. | Attention: All paired devices will be removed and will need to be paired again. |
+| Run | Run |
+| Apply | Apply |
+| Could not open the product manual | Could not open the product manual |
+| Device Tech Sheet | Device Tech Sheet |
+| Product manual | Product manual |
+| Device Name | Device Name |
+| Possible Manufacturer | Possible Manufacturer |
+| The possible manufacturer name of the board on the device, not the retail brand. | The possible manufacturer name of the board on the device, not the retail brand. |
+| Hardware ID | Hardware ID |
+| Bluetooth Version | Bluetooth Version |
+| Bluetooth version is detected via bluetoothctl, btmgmt or hciconfig. | Bluetooth version is detected via bluetoothctl, btmgmt or hciconfig. |
+| Board Technology | Board Technology |
+| WiFi Version | WiFi Version |
+| Network Band | Network Band |
+| Licensed Playstation Accessory | Licensed Playstation Accessory |
+| This device may use Bluetooth technologies licensed by Sony Interactive Entertainment. | This device may use Bluetooth technologies licensed by Sony Interactive Entertainment. |
+| System Fixes | System Fixes |
+| Applies system configuration file changes to resolve issues. All modifications can be reverted. | Applies system configuration file changes to resolve issues. All modifications can be reverted. |
+| Exclusive Fixes | Exclusive Fixes |
+| Fixes to resolve known issues specific to this device. All modifications can be reverted. | Fixes to resolve known issues specific to this device. All modifications can be reverted. |
+| Immediate Actions | Immediate Actions |
+| Direct commands applied to hardware or system services. Cannot be reverted (only repeated). | Direct commands applied to hardware or system services. Cannot be reverted (only repeated). |
+| Bluetooth | Bluetooth |
+| Unknown | Unknown |
+| Bluetooth version from manufacturer specification. | Bluetooth version from manufacturer specification. |
+| Energy fix | Energy fix |
+| Enable Bluetooth dual mode | Enable Bluetooth dual mode |
+| Force legacy pairing mode | Force legacy pairing mode |
+| Disable ERTM for gamepads | Disable ERTM for gamepads |
+| Recommended for CSR and Barrot/Generic dongles. Stabilizes the radio to fix detection and connection loops. | Recommended for CSR and Barrot/Generic dongles. Stabilizes the radio to fix detection and connection loops. |
+| Forces Bluetooth devices to operate in both available modes simultaneously: BR/EDR and BLE | Forces Bluetooth devices to operate in both available modes simultaneously: BR/EDR and BLE |
+| Allows old Bluetooth devices to pair with a fixed PIN. | Allows old Bluetooth devices to pair with a fixed PIN. |
+| Fixes automatic disconnections of modern Bluetooth gamepads. | Fixes automatic disconnections of modern Bluetooth gamepads. |
+| Install Realtek firmware (RTL8761B) | Install Realtek firmware (RTL8761B) |
+| Fix read permission failure | Fix read permission failure |
+| Install Broadcom/Cypress firmware (b43) | Install Broadcom/Cypress firmware (b43) |
+| Downloads and injects the missing official driver binaries. | Downloads and injects the missing official driver binaries. |
+| Forces the current user and apps to see the guitar and have access to its inputs | Forces the current user and apps to see the guitar and have access to its inputs |
+| Downloads and extracts the missing proprietary firmware for Broadcom chipsets. | Downloads and extracts the missing proprietary firmware for Broadcom chipsets. |
+| Unblock antenna | Unblock antenna |
+| Add user permissions | Add user permissions |
+| Restart Bluetooth service | Restart Bluetooth service |
+| Forces activation of adapters stuck in Airplane Mode. | Forces activation of adapters stuck in Airplane Mode. |
+| Adds the user to the lp group for Bluetooth D-Bus access. | Adds the user to the lp group for Bluetooth D-Bus access. |
+| Removes all pairing caches to fix connection errors. | Removes all pairing caches to fix connection errors. |
+| Clears caches and buffers by restarting the system service. | Clears caches and buffers by restarting the system service. |

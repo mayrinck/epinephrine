@@ -4,8 +4,11 @@
 #include "hw-gpu.h"
 #include "hw-monitor.h"
 #include "hw-detail.h"
+#include "page-utilities.h"
+#include "page-dashboard.h"
 #include "../epi-privilege.h"
 #include "../epi-i18n.h"
+#include "../epi-supergfx.h"
 #include "../window.h"
 
 #include <stdio.h>
@@ -506,6 +509,7 @@ hw_gpu_detail_build (HardwarePage *page)
     "/io/github/mayrinck/epinephrine/ui/page-hardware.ui");
 
   page->gpu_detail_box = GTK_WIDGET (gtk_builder_get_object (builder, "gpu_detail_page"));
+  page->gpu_content_box = GTK_WIDGET (gtk_builder_get_object (builder, "content"));
   page->gpu_brand_icon = GTK_WIDGET (gtk_builder_get_object (builder, "gpu_brand_icon"));
   page->gpu_name_label = GTK_WIDGET (gtk_builder_get_object (builder, "gpu_name_label"));
   page->gpu_vram_label = GTK_WIDGET (gtk_builder_get_object (builder, "gpu_vram_label"));
@@ -1326,4 +1330,358 @@ hw_gpu_detail_connect_nvidia_signals (HardwarePage *page)
     G_CALLBACK (on_nvidia_fan_toggled), page);
   g_signal_connect (page->nvidia_fan_scale, "value-changed",
     G_CALLBACK (on_nvidia_fan_speed_changed), page);
+}
+
+/* ═══════════════════ supergfxd graphics mode group ═══════════════════ */
+
+/* Translated label for a supergfxd GfxMode value. */
+static char *
+sg_mode_label (guint32 mode)
+{
+  switch (mode)
+    {
+    case EPI_GFX_HYBRID:            return g_strdup (tr ("Hybrid"));
+    case EPI_GFX_INTEGRATED:        return g_strdup (tr ("Integrated only"));
+    case EPI_GFX_NVIDIA_NO_MODESET: return g_strdup (tr ("NVIDIA (no modeset)"));
+    case EPI_GFX_VFIO:              return g_strdup (tr ("VFIO passthrough"));
+    case EPI_GFX_ASUS_EGPU:         return g_strdup (tr ("ASUS eGPU"));
+    case EPI_GFX_ASUS_MUX_DGPU:     return g_strdup (tr ("ASUS MUX (dGPU)"));
+    default:                        return g_strdup (tr ("None"));
+    }
+}
+
+/* Refresh the status row and dropdown from the daemon. */
+static void
+sg_update_status (HardwarePage *page)
+{
+  if (!page->sg_proxy)
+    return;
+
+  char *err = NULL;
+  guint32 mode = epi_supergfx_get_mode (page->sg_proxy, &err);
+  g_free (err);
+
+  if (page->sg_status_row)
+    {
+      char *label = sg_mode_label (mode);
+      char *version = epi_supergfx_get_version (page->sg_proxy);
+      char *sub = version
+        ? g_strdup_printf ("%s — supergfxd %s", label, version)
+        : g_strdup (label);
+      adw_action_row_set_subtitle (page->sg_status_row, sub);
+      g_free (sub);
+      g_free (version);
+      g_free (label);
+    }
+
+  if (page->sg_mode_dd)
+    {
+      page->sg_updating = TRUE;
+      for (guint i = 0; i < page->sg_n_modes; i++)
+        if (page->sg_modes[i] == mode)
+          {
+            gtk_drop_down_set_selected (GTK_DROP_DOWN (page->sg_mode_dd), i);
+            break;
+          }
+      page->sg_updating = FALSE;
+    }
+}
+
+static void
+on_sg_mode_changed (GtkDropDown *dd, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  HardwarePage *page = data;
+  if (page->sg_updating || !page->sg_proxy)
+    return;
+
+  guint sel = gtk_drop_down_get_selected (dd);
+  if (sel >= page->sg_n_modes)
+    return;
+
+  char *err = NULL;
+  guint32 action = epi_supergfx_set_mode (page->sg_proxy,
+    page->sg_modes[sel], &err);
+
+  if (err)
+    dashboard_show_error_toast (tr ("Could not apply the setting."), err);
+  else
+    {
+      switch (action)
+        {
+        case EPI_USER_ACTION_LOGOUT:
+          dashboard_show_toast (
+            tr ("Log out to apply the new graphics mode."));
+          break;
+        case EPI_USER_ACTION_REBOOT:
+          dashboard_show_toast (
+            tr ("Reboot to apply the new graphics mode."));
+          break;
+        case EPI_USER_ACTION_SWITCH_TO_INTEGRATED:
+        case EPI_USER_ACTION_ASUS_EGPU_DISABLE:
+          dashboard_show_toast (
+            tr ("The change needs a session restart to take effect."));
+          break;
+        default:
+          dashboard_show_toast (tr ("Graphics mode applied."));
+          break;
+        }
+    }
+  g_free (err);
+
+  sg_update_status (page);
+}
+
+/* supergfxd emits NotifyGfx/NotifyGfxStatus/NotifyAction on every change. */
+static void
+on_sg_signal (GDBusProxy *proxy, const char *sender, const char *signal,
+  GVariant *params, gpointer data)
+{
+  (void) proxy;
+  (void) sender;
+  (void) params;
+  HardwarePage *page = data;
+
+  if (g_strcmp0 (signal, "NotifyGfx") == 0 ||
+      g_strcmp0 (signal, "NotifyGfxStatus") == 0)
+    sg_update_status (page);
+}
+
+static void
+sg_connect_signals (HardwarePage *page)
+{
+  if (page->sg_sig_mode != 0)
+    return;
+  page->sg_sig_mode = g_signal_connect (page->sg_proxy, "g-signal",
+    G_CALLBACK (on_sg_signal), page);
+}
+
+/* Rebuild the group from scratch (used after installing the daemon). */
+static void
+sg_rebuild (HardwarePage *page);
+
+static void
+on_sg_install_clicked (GtkButton *btn, gpointer data)
+{
+  HardwarePage *page = data;
+  const char *cmd = g_object_get_data (G_OBJECT (btn), "install-cmd");
+  if (!cmd)
+    return;
+
+  gtk_widget_set_sensitive (GTK_WIDGET (btn), FALSE);
+
+  int exit_code = -1;
+  char *output = NULL;
+  GError *err = NULL;
+  gboolean ok = epi_privilege_exec_sync (cmd, &exit_code, &output, &err);
+
+  if (!ok || exit_code != 0)
+    dashboard_show_error_toast (tr ("Could not install the package."),
+      err ? err->message : output);
+  else
+    {
+      dashboard_show_toast (tr ("supergfxctl installed successfully."));
+      sg_rebuild (page);
+    }
+
+  g_clear_error (&err);
+  g_free (output);
+}
+
+static void
+on_sg_start_clicked (GtkButton *btn, gpointer data)
+{
+  (void) btn;
+  HardwarePage *page = data;
+  sg_rebuild (page);
+}
+
+/* The supergfx rows live inside the existing "GPU Management" expander;
+   every added row is tracked so a rebuild drops exactly its own rows. */
+static void
+sg_add_row (HardwarePage *page, GtkWidget *row)
+{
+  if (!page->sg_rows)
+    page->sg_rows = g_ptr_array_new_with_free_func (g_object_unref);
+
+  g_object_ref_sink (row);
+  adw_expander_row_add_row (page->gpu_mgt_group, row);
+  g_ptr_array_add (page->sg_rows, row);
+}
+
+static void
+sg_clear_rows (HardwarePage *page)
+{
+  if (!page->sg_rows)
+    return;
+  for (guint i = 0; i < page->sg_rows->len; i++)
+    {
+      GtkWidget *row = g_ptr_array_index (page->sg_rows, i);
+      if (gtk_widget_get_parent (row))
+        gtk_widget_unparent (row);
+    }
+  g_ptr_array_set_size (page->sg_rows, 0);
+}
+
+static void
+sg_rebuild (HardwarePage *page)
+{
+  sg_clear_rows (page);
+  if (page->sg_proxy)
+    {
+      if (page->sg_sig_mode != 0)
+        {
+          g_signal_handler_disconnect (page->sg_proxy, page->sg_sig_mode);
+          page->sg_sig_mode = 0;
+        }
+      g_clear_pointer (&page->sg_proxy, g_object_unref);
+    }
+  g_clear_pointer (&page->sg_modes, g_free);
+  page->sg_n_modes = 0;
+  page->sg_available = FALSE;
+  page->sg_status_row = NULL;
+  page->sg_mode_dd = NULL;
+  page->sg_missing_row = NULL;
+
+  hw_gpu_build_supergfx_group (page);
+}
+
+/* Row with the Install/Start action shown when the daemon is unavailable. */
+static AdwActionRow *
+sg_build_missing_row (HardwarePage *page, gboolean installed)
+{
+  AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+    tr ("Graphics Mode"));
+  adw_action_row_set_subtitle (row,
+    installed ? tr ("Could not reach the supergfxd daemon.")
+              : tr ("supergfxd is not installed on your system."));
+  adw_action_row_add_prefix (row, epi_asus_badge ());
+
+  const char *cmd = NULL;
+  if (!installed)
+    cmd = install_cmd_for_pkg ("supergfxctl");
+
+  if (cmd)
+    {
+      GtkWidget *btn = gtk_button_new_with_label (tr ("Install"));
+      gtk_widget_add_css_class (btn, "suggested-action");
+      gtk_widget_set_valign (btn, GTK_ALIGN_CENTER);
+      g_object_set_data_full (G_OBJECT (btn), "install-cmd",
+        g_strdup (cmd), g_free);
+      g_signal_connect (btn, "clicked",
+        G_CALLBACK (on_sg_install_clicked), page);
+      adw_action_row_add_suffix (row, btn);
+      adw_action_row_set_activatable_widget (row, btn);
+      g_free ((char *) cmd);
+    }
+  else if (installed)
+    {
+      GtkWidget *btn = gtk_button_new_with_label (tr ("Start"));
+      gtk_widget_add_css_class (btn, "suggested-action");
+      gtk_widget_set_valign (btn, GTK_ALIGN_CENTER);
+      g_signal_connect (btn, "clicked",
+        G_CALLBACK (on_sg_start_clicked), page);
+      adw_action_row_add_suffix (row, btn);
+      adw_action_row_set_activatable_widget (row, btn);
+    }
+  else
+    {
+      GtkWidget *hint = gtk_label_new (
+        tr ("No package manager detected. Install supergfxctl manually."));
+      gtk_widget_add_css_class (hint, "dim-label");
+      gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
+      gtk_widget_set_valign (hint, GTK_ALIGN_CENTER);
+      adw_action_row_add_suffix (row, hint);
+    }
+
+  sg_add_row (page, GTK_WIDGET (row));
+  return row;
+}
+
+void
+hw_gpu_build_supergfx_group (HardwarePage *page)
+{
+  if (!page)
+    return;
+
+  /* Re-entry: drop the rows added by a previous build. */
+  sg_clear_rows (page);
+
+  /* The rows go inside the existing "GPU Management" expander so the
+     graphics mode options sit with the other GPU controls. */
+  AdwExpanderRow *exp = page->gpu_mgt_group;
+  if (!exp)
+    return;
+
+  gboolean installed = epi_supergfx_is_installed ();
+  GDBusProxy *proxy = installed ? epi_supergfx_connect () : NULL;
+
+  if (!installed || !proxy)
+    {
+      /* !installed → Install row; installed but unreachable → Start row */
+      sg_build_missing_row (page, installed);
+      g_clear_pointer (&proxy, g_object_unref);
+      return;
+    }
+
+  page->sg_proxy = proxy;
+  page->sg_available = TRUE;
+
+  /* Current mode (live) */
+  AdwActionRow *status = ADW_ACTION_ROW (adw_action_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (status),
+    tr ("Current mode"));
+  adw_action_row_add_prefix (status, epi_asus_badge ());
+  gtk_widget_add_css_class (GTK_WIDGET (status), "success");
+  page->sg_status_row = status;
+  sg_add_row (page, GTK_WIDGET (status));
+
+  /* Mode selector */
+  guint n = 0;
+  guint32 *modes = epi_supergfx_get_supported (proxy, &n);
+  if (modes && n > 0)
+    {
+      page->sg_modes = modes;
+      page->sg_n_modes = n;
+
+      GtkStringList *list = gtk_string_list_new (NULL);
+      for (guint i = 0; i < n; i++)
+        {
+          char *label = sg_mode_label (modes[i]);
+          gtk_string_list_append (list, label);
+          g_free (label);
+        }
+
+      GtkWidget *dd = gtk_drop_down_new (G_LIST_MODEL (list), NULL);
+      gtk_widget_set_valign (dd, GTK_ALIGN_CENTER);
+      page->sg_mode_dd = dd;
+
+      AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+      adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+        tr ("Preferred mode"));
+      adw_action_row_set_subtitle (row,
+        tr ("Applied immediately; a logout or reboot may be required"));
+      adw_action_row_add_prefix (row, epi_asus_badge ());
+      adw_action_row_add_suffix (row, dd);
+      adw_action_row_set_activatable_widget (row, dd);
+      sg_add_row (page, GTK_WIDGET (row));
+
+      g_signal_connect (dd, "notify::selected",
+        G_CALLBACK (on_sg_mode_changed), page);
+    }
+  else
+    {
+      g_free (modes);
+      AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+      adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+        tr ("Preferred mode"));
+      adw_action_row_set_subtitle (row,
+        tr ("The daemon did not report any supported mode."));
+      adw_action_row_add_prefix (row, epi_asus_badge ());
+      sg_add_row (page, GTK_WIDGET (row));
+    }
+
+  sg_connect_signals (page);
+  sg_update_status (page);
 }

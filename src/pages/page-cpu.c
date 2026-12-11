@@ -3,6 +3,7 @@
 #include "page-settings.h"
 #include "epi-privilege.h"
 #include "../epi-i18n.h"
+#include "../window.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1083,6 +1084,7 @@ cpu_page_new (void)
     "/io/github/mayrinck/epinephrine/ui/page-cpu.ui");
 
   page->box = GTK_WIDGET (gtk_builder_get_object (builder, "cpu-page"));
+  page->content_box = GTK_WIDGET (gtk_builder_get_object (builder, "cpu_inner_box"));
 
 /* Branding */
   page->cpu_brand_icon   = GTK_WIDGET (gtk_builder_get_object (builder, "cpu_brand_icon"));
@@ -1149,6 +1151,8 @@ cpu_page_new (void)
   page->vulns_group = ADW_PREFERENCES_GROUP (gtk_builder_get_object (builder, "cpu-vulns-section"));
 
   /* CPU control */
+  page->control_exp      = ADW_EXPANDER_ROW (
+    gtk_builder_get_object (builder, "cpu-section-control-toggle"));
   page->governor_dropdown = GTK_WIDGET (gtk_builder_get_object (builder, "governor-dropdown"));
   page->governor_row      = ADW_ACTION_ROW (gtk_builder_get_object (builder, "governor-row"));
   page->min_freq_spin        = GTK_WIDGET (gtk_builder_get_object (builder, "min-freq-spin"));
@@ -1201,4 +1205,437 @@ cpu_page_new (void)
   g_object_unref (builder);
 
   return page;
+}
+
+/* ═══════════════════ ASUS performance profile ═══════════════════ */
+
+#define ASUS_PROFILE_PP      "/sys/firmware/acpi/platform_profile"
+#define ASUS_PROFILE_PP_CH   "/sys/firmware/acpi/platform_profile_choices"
+#define ASUS_PROFILE_THR     "/sys/devices/platform/asus-nb-wmi/throttle_thermal_policy"
+
+/* ---- [cpu] config helpers (epinephrine.conf) ---- */
+
+static void
+asus_cfg_set_bool (const char *key, gboolean value)
+{
+  const char *cfg_dir = g_get_user_config_dir ();
+  char *cfg_path = g_build_filename (cfg_dir, "epinephrine.conf", NULL);
+  GKeyFile *kf = g_key_file_new ();
+  g_key_file_load_from_file (kf, cfg_path, G_KEY_FILE_NONE, NULL);
+  g_key_file_set_boolean (kf, "cpu", key, value);
+  char *content = g_key_file_to_data (kf, NULL, NULL);
+  g_file_set_contents (cfg_path, content, -1, NULL);
+  g_free (content);
+  g_key_file_free (kf);
+  g_free (cfg_path);
+}
+
+static gboolean
+asus_cfg_get_bool (const char *key, gboolean fallback)
+{
+  const char *cfg_dir = g_get_user_config_dir ();
+  char *cfg_path = g_build_filename (cfg_dir, "epinephrine.conf", NULL);
+  GKeyFile *kf = g_key_file_new ();
+  gboolean value = fallback;
+  if (g_key_file_load_from_file (kf, cfg_path, G_KEY_FILE_NONE, NULL))
+    value = g_key_file_get_boolean (kf, "cpu", key, NULL);
+  g_key_file_free (kf);
+  g_free (cfg_path);
+  return value;
+}
+
+/* ---- Profile helpers ---- */
+
+static const char *
+asus_profile_path (CpuPage *page)
+{
+  return page->asus_profile_source == 1 ? ASUS_PROFILE_PP : ASUS_PROFILE_THR;
+}
+
+/* Human readable label for a sysfs profile value. */
+static char *
+asus_profile_label (CpuPage *page, const char *value)
+{
+  if (!value || !value[0])
+    return g_strdup ("—");
+
+  if (page->asus_profile_source == 2)
+    {
+      if (g_strcmp0 (value, "0") == 0) return g_strdup (tr ("Silent"));
+      if (g_strcmp0 (value, "1") == 0) return g_strdup (tr ("Balanced"));
+      if (g_strcmp0 (value, "2") == 0) return g_strdup (tr ("Performance"));
+      return g_strdup (value);
+    }
+
+  if (g_strcmp0 (value, "performance") == 0) return g_strdup (tr ("Performance"));
+  if (g_strcmp0 (value, "balanced") == 0)    return g_strdup (tr ("Balanced"));
+  if (g_strcmp0 (value, "low-power") == 0)   return g_strdup (tr ("Power Saving"));
+  if (g_strcmp0 (value, "quiet") == 0)       return g_strdup (tr ("Quiet"));
+  if (g_strcmp0 (value, "custom") == 0)      return g_strdup (tr ("Custom"));
+
+  /* Unknown kernel value: show it capitalized instead of hiding it. */
+  char *s = g_strdup (value);
+  s[0] = g_ascii_toupper (s[0]);
+  return s;
+}
+
+/* Map a profile value to an energy_performance_preference hint. */
+static const char *
+asus_epp_for (CpuPage *page, const char *value)
+{
+  if (page->asus_profile_source == 2)
+    {
+      if (g_strcmp0 (value, "2") == 0) return "performance";
+      if (g_strcmp0 (value, "1") == 0) return "balance_performance";
+      return "power";
+    }
+  if (g_strcmp0 (value, "performance") == 0) return "performance";
+  if (g_strcmp0 (value, "balanced") == 0)    return "balance_performance";
+  return "power";
+}
+
+/* Write energy_performance_preference on every CPU that exposes it. */
+static void
+asus_epp_sync (CpuPage *page, const char *profile_value)
+{
+  const char *hint = asus_epp_for (page, profile_value);
+  GDir *dir = g_dir_open ("/sys/devices/system/cpu", 0, NULL);
+  if (!dir) return;
+
+  char *first_error = NULL;
+  const char *entry;
+  while ((entry = g_dir_read_name (dir)) != NULL)
+    {
+      if (!g_str_has_prefix (entry, "cpu")) continue;
+      if (entry[3] < '0' || entry[3] > '9') continue;
+
+      char *path = g_strdup_printf (
+        "/sys/devices/system/cpu/%s/cpufreq/energy_performance_preference",
+        entry);
+      if (g_file_test (path, G_FILE_TEST_EXISTS))
+        {
+          char *detail = NULL;
+          if (!epi_asus_write (path, hint, &detail) && !first_error)
+            first_error = g_steal_pointer (&detail);
+          g_free (detail);
+        }
+      g_free (path);
+    }
+  g_dir_close (dir);
+
+  if (first_error)
+    {
+      dashboard_show_error_toast (tr ("Could not apply the setting."),
+        first_error);
+      g_free (first_error);
+    }
+}
+
+static void
+asus_profile_apply (CpuPage *page, const char *value)
+{
+  char *detail = NULL;
+  if (!epi_asus_write (asus_profile_path (page), value, &detail))
+    dashboard_show_error_toast (tr ("Could not apply the setting."), detail);
+  g_free (detail);
+
+  if (page->asus_epp_switch
+      && gtk_switch_get_active (GTK_SWITCH (page->asus_epp_switch)))
+    asus_epp_sync (page, value);
+}
+
+/* Current profile value read back from sysfs. Caller frees. */
+static char *
+asus_profile_current (CpuPage *page)
+{
+  return epi_asus_read (asus_profile_path (page));
+}
+
+/* TRUE when a mains supply reports online; TRUE when unknown. */
+static gboolean
+asus_on_ac (void)
+{
+  char **supplies = epi_asus_list_dir ("/sys/class/power_supply");
+  if (!supplies)
+    return TRUE;
+
+  gboolean on_ac = TRUE;
+  for (int i = 0; supplies[i]; i++)
+    {
+      char *type_path = g_build_filename ("/sys/class/power_supply",
+        supplies[i], "type", NULL);
+      char *type = epi_asus_read (type_path);
+      g_free (type_path);
+      if (type && g_strcmp0 (type, "Mains") == 0)
+        {
+          char *online_path = g_build_filename ("/sys/class/power_supply",
+            supplies[i], "online", NULL);
+          char *online = epi_asus_read (online_path);
+          g_free (online_path);
+          if (online)
+            on_ac = g_strcmp0 (online, "1") == 0;
+          g_free (online);
+          g_free (type);
+          break;
+        }
+      g_free (type);
+    }
+  g_strfreev (supplies);
+  return on_ac;
+}
+
+/* Value used when dropping to power saving on battery. */
+static char *
+asus_eco_profile (CpuPage *page)
+{
+  for (int i = 0; i < page->n_asus_profiles; i++)
+    {
+      const char *v = page->asus_profile_values[i];
+      if (strstr (v, "quiet") || strstr (v, "low-power"))
+        return g_strdup (v);
+    }
+  if (page->asus_profile_source == 2)
+    return g_strdup ("0");   /* throttle: 0 = Silent */
+  return page->n_asus_profiles > 0
+    ? g_strdup (page->asus_profile_values[0]) : NULL;
+}
+
+static void
+asus_select_profile (CpuPage *page, const char *value)
+{
+  if (!page->asus_profile_dd || !value)
+    return;
+  for (int i = 0; i < page->n_asus_profiles; i++)
+    if (g_strcmp0 (page->asus_profile_values[i], value) == 0)
+      {
+        page->asus_updating = TRUE;
+        gtk_drop_down_set_selected (GTK_DROP_DOWN (page->asus_profile_dd), i);
+        page->asus_updating = FALSE;
+        break;
+      }
+}
+
+/* ---- AC/battery auto profile ---- */
+
+static gboolean
+asus_ac_tick (gpointer data)
+{
+  CpuPage *page = data;
+  gboolean ac = asus_on_ac ();
+  if (ac == page->asus_on_ac)
+    return G_SOURCE_CONTINUE;
+  page->asus_on_ac = ac;
+
+  if (!page->asus_auto_switch
+      || !gtk_switch_get_active (GTK_SWITCH (page->asus_auto_switch)))
+    return G_SOURCE_CONTINUE;
+
+  if (!ac)
+    {
+      /* Remember the AC profile, then drop to the eco one. */
+      g_free (page->asus_ac_profile);
+      page->asus_ac_profile = asus_profile_current (page);
+      char *eco = asus_eco_profile (page);
+      if (eco)
+        {
+          asus_profile_apply (page, eco);
+          asus_select_profile (page, eco);
+        }
+      g_free (eco);
+    }
+  else if (page->asus_ac_profile)
+    {
+      asus_profile_apply (page, page->asus_ac_profile);
+      asus_select_profile (page, page->asus_ac_profile);
+    }
+  return G_SOURCE_CONTINUE;
+}
+
+/* ---- Row handlers ---- */
+
+static void
+on_asus_profile_changed (GtkDropDown *dd, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  CpuPage *page = data;
+  if (page->asus_updating)
+    return;
+
+  guint sel = gtk_drop_down_get_selected (dd);
+  if (sel >= (guint) page->n_asus_profiles)
+    return;
+
+  const char *value = page->asus_profile_values[sel];
+  asus_profile_apply (page, value);
+
+  /* Keep the AC profile in sync while on mains power. */
+  if (page->asus_on_ac)
+    {
+      g_free (page->asus_ac_profile);
+      page->asus_ac_profile = g_strdup (value);
+    }
+}
+
+static void
+on_asus_auto_toggled (AdwSwitchRow *row, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  CpuPage *page = data;
+  gboolean active = gtk_switch_get_active (GTK_SWITCH (row));
+  asus_cfg_set_bool ("asus_auto_profile", active);
+
+  if (active && !page->asus_on_ac)
+    {
+      g_free (page->asus_ac_profile);
+      page->asus_ac_profile = asus_profile_current (page);
+      char *eco = asus_eco_profile (page);
+      if (eco)
+        {
+          asus_profile_apply (page, eco);
+          asus_select_profile (page, eco);
+        }
+      g_free (eco);
+    }
+  else if (!active && page->asus_on_ac && page->asus_ac_profile)
+    {
+      asus_profile_apply (page, page->asus_ac_profile);
+      asus_select_profile (page, page->asus_ac_profile);
+    }
+}
+
+static void
+on_asus_epp_toggled (AdwSwitchRow *row, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  CpuPage *page = data;
+  gboolean active = gtk_switch_get_active (GTK_SWITCH (row));
+  asus_cfg_set_bool ("asus_epp_sync", active);
+
+  if (active)
+    {
+      char *cur = asus_profile_current (page);
+      if (cur)
+        asus_epp_sync (page, cur);
+      g_free (cur);
+    }
+}
+
+/* ---- Group construction ---- */
+
+void
+cpu_build_asus_profile_group (CpuPage *page, const AsusCaps *caps)
+{
+  if (!page || !caps || !page->control_exp)
+    return;
+
+  if (caps->has_platform_profile)
+    page->asus_profile_source = 1;
+  else if (caps->has_throttle_policy)
+    page->asus_profile_source = 2;
+  else
+    return;
+
+  /* Values offered in the dropdown */
+  GPtrArray *values = g_ptr_array_new_with_free_func (g_free);
+  if (page->asus_profile_source == 1)
+    {
+      char *choices = epi_asus_read (ASUS_PROFILE_PP_CH);
+      if (choices)
+        {
+          gchar **tok = g_strsplit_set (choices, " \t\n", -1);
+          for (int i = 0; tok && tok[i]; i++)
+            if (tok[i][0])
+              g_ptr_array_add (values, g_strdup (tok[i]));
+          g_strfreev (tok);
+          g_free (choices);
+        }
+    }
+  else
+    {
+      g_ptr_array_add (values, g_strdup ("0"));
+      g_ptr_array_add (values, g_strdup ("1"));
+      g_ptr_array_add (values, g_strdup ("2"));
+    }
+
+  if (values->len == 0)
+    {
+      g_ptr_array_free (values, TRUE);
+      return;
+    }
+  g_ptr_array_add (values, NULL);
+  page->asus_profile_values = (char **) g_ptr_array_free (values, FALSE);
+  for (page->n_asus_profiles = 0;
+       page->asus_profile_values[page->n_asus_profiles];
+       page->n_asus_profiles++)
+    ;
+
+  char *cur = asus_profile_current (page);
+  page->asus_on_ac = asus_on_ac ();
+
+  /* The options go inside the existing "CPU Management" expander, each row
+     tagged with the ASUS badge instead of a separate group. */
+  AdwExpanderRow *exp = page->control_exp;
+
+  /* Profile selector */
+  GtkStringList *list = gtk_string_list_new (NULL);
+  for (int i = 0; i < page->n_asus_profiles; i++)
+    gtk_string_list_append (list,
+      asus_profile_label (page, page->asus_profile_values[i]));
+
+  GtkWidget *dd = gtk_drop_down_new (G_LIST_MODEL (list), NULL);
+  gtk_widget_set_valign (dd, GTK_ALIGN_CENTER);
+  page->asus_profile_dd = dd;
+
+  AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+    tr ("Platform profile"));
+  adw_action_row_set_subtitle (row,
+    page->asus_profile_source == 1
+      ? tr ("Silent, balanced or performance modes")
+      : tr ("Thermal policy of the ASUS WMI driver"));
+  adw_action_row_add_prefix (row, epi_asus_badge ());
+  adw_action_row_add_suffix (row, dd);
+  adw_action_row_set_activatable_widget (row, dd);
+  page->asus_profile_row = row;
+  adw_expander_row_add_row (exp, GTK_WIDGET (row));
+
+  if (cur)
+    asus_select_profile (page, cur);
+
+  g_signal_connect (dd, "notify::selected",
+    G_CALLBACK (on_asus_profile_changed), page);
+
+  /* Auto profile on battery */
+  AdwSwitchRow *auto_row = ADW_SWITCH_ROW (adw_switch_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (auto_row),
+    tr ("Power saving on battery"));
+  adw_action_row_set_subtitle (ADW_ACTION_ROW (auto_row),
+    tr ("Switch to the quiet profile when unplugged"));
+  adw_action_row_add_prefix (ADW_ACTION_ROW (auto_row), epi_asus_badge ());
+  gtk_switch_set_active (GTK_SWITCH (auto_row),
+    asus_cfg_get_bool ("asus_auto_profile", FALSE));
+  page->asus_auto_switch = auto_row;
+  g_signal_connect (auto_row, "notify::active",
+    G_CALLBACK (on_asus_auto_toggled), page);
+  adw_expander_row_add_row (exp, GTK_WIDGET (auto_row));
+
+  /* EPP sync */
+  AdwSwitchRow *epp_row = ADW_SWITCH_ROW (adw_switch_row_new ());
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (epp_row),
+    tr ("Sync energy preference"));
+  adw_action_row_set_subtitle (ADW_ACTION_ROW (epp_row),
+    tr ("Align the kernel's energy_performance_preference with the profile"));
+  adw_action_row_add_prefix (ADW_ACTION_ROW (epp_row), epi_asus_badge ());
+  gtk_switch_set_active (GTK_SWITCH (epp_row),
+    asus_cfg_get_bool ("asus_epp_sync", FALSE));
+  page->asus_epp_switch = epp_row;
+  g_signal_connect (epp_row, "notify::active",
+    G_CALLBACK (on_asus_epp_toggled), page);
+  adw_expander_row_add_row (exp, GTK_WIDGET (epp_row));
+
+  g_free (cur);
+
+  /* Watch AC state for the auto profile */
+  if (page->asus_ac_timer == 0)
+    page->asus_ac_timer = g_timeout_add_seconds (5, asus_ac_tick, page);
 }

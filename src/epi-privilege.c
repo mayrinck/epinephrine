@@ -6,20 +6,36 @@ static GDataInputStream *helper_stdout = NULL;
 static gboolean init_attempted = FALSE;
 static char *last_error = NULL;
 
+/* The helper speaks a strict request/response protocol over a single pipe,
+   so every command must run serialized.  Worker threads (Bluetooth fixes,
+   version queries) call the public API too — this lock keeps the pipe
+   consistent.  The *_locked() helpers are the real implementations and must
+   be called with the mutex already held. */
+static GMutex priv_lock;
+
+static gboolean epi_privilege_init_locked (GError **error);
+static void     epi_privilege_reset_locked (void);
+
 gboolean
 epi_privilege_is_available (void)
 {
-  return helper != NULL;
+  g_mutex_lock (&priv_lock);
+  gboolean available = (helper != NULL);
+  g_mutex_unlock (&priv_lock);
+  return available;
 }
 
 const char *
 epi_privilege_get_error (void)
 {
-  return last_error;
+  g_mutex_lock (&priv_lock);
+  const char *msg = last_error;
+  g_mutex_unlock (&priv_lock);
+  return msg;
 }
 
-gboolean
-epi_privilege_init (GError **error)
+static gboolean
+epi_privilege_init_locked (GError **error)
 {
   if (helper) return TRUE;
 
@@ -78,6 +94,15 @@ epi_privilege_init (GError **error)
   return TRUE;
 }
 
+gboolean
+epi_privilege_init (GError **error)
+{
+  g_mutex_lock (&priv_lock);
+  gboolean ok = epi_privilege_init_locked (error);
+  g_mutex_unlock (&priv_lock);
+  return ok;
+}
+
 static gboolean
 read_until_exit_marker (const char *tag, int *out_exit_code,
                         char **out_stdout, GError **error)
@@ -95,8 +120,11 @@ read_until_exit_marker (const char *tag, int *out_exit_code,
           if (error && *error) break;
           g_string_free (output, TRUE);
           g_free (marker);
-          g_set_error (error, G_IO_ERROR, G_IO_ERROR_BROKEN_PIPE,
-            "helper process died unexpectedly");
+          if (error)
+            g_set_error (error, G_IO_ERROR, G_IO_ERROR_BROKEN_PIPE,
+              "helper process died unexpectedly");
+          else
+            g_warning ("epi_privilege: helper process died unexpectedly");
           return FALSE;
         }
 
@@ -140,17 +168,17 @@ privilege_send (const char *cmd, GError **error)
 
   if (!ok)
     {
-      epi_privilege_reset ();
+      epi_privilege_reset_locked ();
       return FALSE;
     }
   return TRUE;
 }
 
-gboolean
-epi_privilege_exec_sync (const char *cmd, int *out_exit_code,
-                         char **out_stdout, GError **error)
+static gboolean
+epi_privilege_exec_sync_locked (const char *cmd, int *out_exit_code,
+                                char **out_stdout, GError **error)
 {
-  if (!helper && !epi_privilege_init (error))
+  if (!helper && !epi_privilege_init_locked (error))
     return FALSE;
 
   char *tag = g_strdup_printf ("%08lX", (unsigned long) g_random_int ());
@@ -169,10 +197,21 @@ epi_privilege_exec_sync (const char *cmd, int *out_exit_code,
 }
 
 gboolean
-epi_privilege_exec_async (const char *cmd)
+epi_privilege_exec_sync (const char *cmd, int *out_exit_code,
+                         char **out_stdout, GError **error)
+{
+  g_mutex_lock (&priv_lock);
+  gboolean ok = epi_privilege_exec_sync_locked (cmd, out_exit_code,
+    out_stdout, error);
+  g_mutex_unlock (&priv_lock);
+  return ok;
+}
+
+static gboolean
+epi_privilege_exec_async_locked (const char *cmd)
 {
   GError *err = NULL;
-  if (!helper && !epi_privilege_init (&err))
+  if (!helper && !epi_privilege_init_locked (&err))
     {
       if (err) g_error_free (err);
       return FALSE;
@@ -184,8 +223,17 @@ epi_privilege_exec_async (const char *cmd)
   return ok;
 }
 
-void
-epi_privilege_reset (void)
+gboolean
+epi_privilege_exec_async (const char *cmd)
+{
+  g_mutex_lock (&priv_lock);
+  gboolean ok = epi_privilege_exec_async_locked (cmd);
+  g_mutex_unlock (&priv_lock);
+  return ok;
+}
+
+static void
+epi_privilege_reset_locked (void)
 {
   /* Tear the helper down but keep init_attempted set: the admin session
      is requested only once per application run. */
@@ -206,9 +254,19 @@ epi_privilege_reset (void)
 }
 
 void
+epi_privilege_reset (void)
+{
+  g_mutex_lock (&priv_lock);
+  epi_privilege_reset_locked ();
+  g_mutex_unlock (&priv_lock);
+}
+
+void
 epi_privilege_shutdown (void)
 {
-  epi_privilege_reset ();
+  g_mutex_lock (&priv_lock);
+  epi_privilege_reset_locked ();
   init_attempted = FALSE;
   g_clear_pointer (&last_error, g_free);
+  g_mutex_unlock (&priv_lock);
 }

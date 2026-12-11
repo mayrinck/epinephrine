@@ -8,6 +8,7 @@
 #include "hw-gpu-detail.h"
 #include "hw-controller.h"
 #include "hw-monitor.h"
+#include "hw-bluetooth.h"
 #include "../epi-i18n.h"
 
 #include <fcntl.h>
@@ -40,6 +41,10 @@ hw_device_list_populate (HardwarePage *page)
         icon_name = "joystick-symbolic";
       else if (g_strcmp0 (type, "controller") == 0)
         icon_name = "gamepad-symbolic";
+      else if (g_strcmp0 (type, "bluetooth") == 0)
+        icon_name = "bluetooth-symbolic";
+      else if (g_strcmp0 (type, "wireless") == 0)
+        icon_name = "network-wireless-symbolic";
       else if (g_strcmp0 (type, "mic") == 0 || g_strcmp0 (type, "microphone") == 0)
         icon_name = "mic-symbolic";
       else if (g_strcmp0 (type, "headset") == 0 || g_strcmp0 (type, "headphone") == 0)
@@ -223,6 +228,9 @@ hw_device_list_on_selected (GtkListBox *box, GtkListBoxRow *row, gpointer user_d
       page->monitor_timer_id = 0;
     }
   hw_ram_monitor_stop (page);
+  /* The ASUS info rows (fans, battery) live in several device groups:
+     keep their refresh timer running instead of stopping it here. */
+  hw_detail_start_asus_monitor (page);
 
   const char *type = page->device_types[idx];
   const char *path = page->device_paths[idx];
@@ -257,6 +265,20 @@ hw_device_list_on_selected (GtkListBox *box, GtkListBoxRow *row, gpointer user_d
       mouse_page_show_device (page->mouse_page,
         page->device_vendor[idx], page->device_product[idx]);
       gtk_stack_set_visible_child_name (page->detail_stack, "mouse");
+    }
+  else if (g_strcmp0 (type, "bluetooth") == 0 || g_strcmp0 (type, "wireless") == 0)
+    {
+      int bt_idx = -1;
+      for (int i = 0; i < page->bt_count; i++)
+        if (page->bt_list_index[i] == idx)
+          {
+            bt_idx = i;
+            break;
+          }
+      if (bt_idx >= 0)
+        hw_bluetooth_show (page, bt_idx);
+      else
+        gtk_stack_set_visible_child_name (page->detail_stack, "default");
     }
   else
     gtk_stack_set_visible_child_name (page->detail_stack, "default");

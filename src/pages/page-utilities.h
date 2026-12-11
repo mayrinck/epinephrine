@@ -22,4 +22,10 @@ typedef struct
 
 UtilidadesPage *utilidades_page_new (void);
 
+/* Shell command that installs `pkg` with the detected package manager
+   (e.g. "pacman -S --noconfirm supergfxctl"), or NULL when no package
+   manager is known. Caller frees. Used by other pages offering an
+   "Install" button for optional daemons. */
+char *install_cmd_for_pkg (const char *pkg);
+
 G_END_DECLS

@@ -6,6 +6,7 @@
 #include "hw-controller.h"
 #include "hw-monitor.h"
 #include "hw-detail.h"
+#include "hw-bluetooth.h"
 #include "../epi-i18n.h"
 #include "../epi-privilege.h"
 #include "page-mouse.h"
@@ -80,8 +81,8 @@ normalize_device_name (const char *name)
   return g_string_free (s, FALSE);
 }
 
-static void
-add_device (HardwarePage *page, const char *name, const char *type,
+void
+hw_devices_add (HardwarePage *page, const char *name, const char *type,
             const char *info, const char *path,
             uint16_t vendor, uint16_t product, const char *url,
             const char *category)
@@ -339,7 +340,7 @@ process_input_device (HardwarePage *page, GHashTable *seen,
     {
       const char *sub = type_to_subtitle (type);
       char *fallback = g_strdup_printf (tr ("Unknown %s"), sub);
-      add_device (page, fallback, type ? type : "input", type_to_subtitle (type), devpath,
+      hw_devices_add (page, fallback, type ? type : "input", type_to_subtitle (type), devpath,
         0, 0, NULL, NULL);
       g_free (fallback);
     }
@@ -380,7 +381,7 @@ process_input_device (HardwarePage *page, GHashTable *seen,
           /* For keyboards and other devices — still read VID/PID */
           read_evdev_vid_pid (devpath, &vendor, &product);
         }
-      add_device (page, display_name, type ? type : "input", type_to_subtitle (type), devpath,
+      hw_devices_add (page, display_name, type ? type : "input", type_to_subtitle (type), devpath,
         vendor, product, url, category);
     }
 
@@ -614,12 +615,12 @@ hw_devices_detect (HardwarePage *page)
         char *info = g_strdup_printf ("%s %s",
           tr ("BIOS:"),
           bios ? bios : "?");
-        add_device (page, name, "motherboard", info, NULL, 0, 0, NULL, NULL);
+        hw_devices_add (page, name, "motherboard", info, NULL, 0, 0, NULL, NULL);
         g_free (name);
         g_free (info);
       }
     else
-      add_device (page, tr ("Unknown Motherboard"),
+      hw_devices_add (page, tr ("Unknown Motherboard"),
         "motherboard", NULL, NULL, 0, 0, NULL, NULL);
 
     g_free (vendor);
@@ -642,10 +643,10 @@ hw_devices_detect (HardwarePage *page)
       else
         g_snprintf (info, sizeof (info), "%s",
           tr ("Video Card"));
-      add_device (page, page->gpu->device_name, "gpu", info, NULL, 0, 0, NULL, NULL);
+      hw_devices_add (page, page->gpu->device_name, "gpu", info, NULL, 0, 0, NULL, NULL);
     }
   else
-    add_device (page, tr ("Unknown GPU"), "gpu", NULL, NULL, 0, 0, NULL, NULL);
+    hw_devices_add (page, tr ("Unknown GPU"), "gpu", NULL, NULL, 0, 0, NULL, NULL);
 
   /* CPU */
   {
@@ -661,7 +662,7 @@ hw_devices_detect (HardwarePage *page)
                 if (colon)
                   {
                     g_strstrip (colon + 1);
-                    add_device (page, colon + 1, "cpu",
+                    hw_devices_add (page, colon + 1, "cpu",
                       tr ("Processor"), NULL, 0, 0, NULL, NULL);
                     break;
                   }
@@ -670,7 +671,7 @@ hw_devices_detect (HardwarePage *page)
         fclose (f);
       }
     else
-      add_device (page, tr ("Unknown CPU"), "cpu", NULL, NULL, 0, 0, NULL, NULL);
+      hw_devices_add (page, tr ("Unknown CPU"), "cpu", NULL, NULL, 0, 0, NULL, NULL);
   }
 
   /* RAM — per-stick detail via dmidecode (elevated fallback). Without the
@@ -738,7 +739,7 @@ hw_devices_detect (HardwarePage *page)
         g_string_append_printf (ram_name, " x%d", page->ram_slots_used);
 
         char *info = g_strdup_printf ("%s (%s)", tr ("Memory"), amount);
-        add_device (page, ram_name->str, "ram", info, NULL, 0, 0, NULL, NULL);
+        hw_devices_add (page, ram_name->str, "ram", info, NULL, 0, 0, NULL, NULL);
         g_string_free (ram_name, TRUE);
         g_free (info);
         g_free (amount);
@@ -765,7 +766,7 @@ hw_devices_detect (HardwarePage *page)
                         g_strstrip (val);
                         long kb = atol (val);
                         char *ram_str = ram_size_mb_str (kb / 1024ULL);
-                        add_device (page, ram_str, "ram",
+                        hw_devices_add (page, ram_str, "ram",
                           tr ("Memory"), NULL, 0, 0, NULL, NULL);
                         g_free (ram_str);
                       }
@@ -803,6 +804,10 @@ hw_devices_detect (HardwarePage *page)
         }
     }
   }
+
+  /* Bluetooth/Wireless adapters (BluFixer port) — must run before the input
+     scan so their rows are appended in a stable order. */
+  hw_bluetooth_detect (page);
 
   /* Input devices — 3-phase scan */
   {
@@ -938,13 +943,13 @@ hw_devices_detect (HardwarePage *page)
                       url = hw_controller_lookup_url (page, vendor, product);
                       category = hw_controller_lookup_category (page, vendor, product);
                     }
-                  add_device (page, name, type ? type : "input", type_to_subtitle (type), devpath,
+                  hw_devices_add (page, name, type ? type : "input", type_to_subtitle (type), devpath,
                     vendor, product, url, category);
                 }
               else
                 {
                   char *fallback = g_strdup_printf (tr ("Unknown %s"), type_to_subtitle (type));
-                  add_device (page, fallback, type, type_to_subtitle (type), devpath,
+                  hw_devices_add (page, fallback, type, type_to_subtitle (type), devpath,
                     0, 0, NULL, NULL);
                   g_free (fallback);
                 }

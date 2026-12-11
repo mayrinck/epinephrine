@@ -2,12 +2,14 @@
 #include "page-hardware.h"
 #include "hw-gpu.h"
 #include "hw-detail.h"
+#include "hw-bluetooth.h"
 #include "hw-gpu-detail.h"
 #include "hw-controller.h"
 #include "hw-devices.h"
 #include "hw-device-list.h"
 #include "usb-ids.h"
 #include "../epi-i18n.h"
+#include "../epi-asus.h"
 #include "page-settings.h"
 
 #define tr(x) epi_i18n_get (x)
@@ -68,6 +70,22 @@ initial_hardware_scan (HardwarePage *page)
 
   /* Detect devices */
   hw_devices_detect (page);
+
+  /* Probe ASUS platform capabilities and add the platform options inside
+     the existing device groups. Only runs real work on ASUS machines;
+     other hardware keeps the previous UI. */
+  page->asus = epi_asus_detect ();
+  if (page->asus->is_asus)
+    {
+      /* Build the rows owned by each page first, then the fan readings so
+         they land after the options inside the same expanders. */
+      if (page->cpu_page)
+        cpu_build_asus_profile_group (page->cpu_page, page->asus);
+      hw_gpu_build_supergfx_group (page);
+      hw_detail_build_asus_group (page);
+    }
+  if (page->asus->has_aura && page->keyboard_page)
+    keyboard_build_aura_group (page->keyboard_page, page->asus);
 
   /* Load controller index from JOY_INDEX.md */
   hw_controller_load_index (page);
@@ -250,6 +268,9 @@ hardware_page_new (void)
   page->mouse_page = mouse_page_new ();
   if (page->mouse_page)
     gtk_stack_add_named (page->detail_stack, page->mouse_page->box, "mouse");
+
+  /* Bluetooth/Wireless adapter detail page (BluFixer port) */
+  hw_bluetooth_build (page);
 
   gtk_box_append (GTK_BOX (right_panel), GTK_WIDGET (page->detail_stack));
   gtk_box_append (GTK_BOX (page->box), right_panel);

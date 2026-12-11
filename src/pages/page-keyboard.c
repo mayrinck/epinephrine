@@ -609,6 +609,7 @@ keyboard_page_new (void)
     "/io/github/mayrinck/epinephrine/ui/page-keyboard.ui");
 
   page->box = GTK_WIDGET (gtk_builder_get_object (builder, "keyboard-page"));
+  page->content_box = GTK_WIDGET (gtk_builder_get_object (builder, "kb_inner_box"));
 
   /* Settings section */
   page->repeat_rate_spin = GTK_WIDGET (gtk_builder_get_object (builder, "kb-repeat-rate-spin"));
@@ -623,6 +624,8 @@ keyboard_page_new (void)
   /* Lighting Controls */
   page->backlight_switch = ADW_SWITCH_ROW (gtk_builder_get_object (builder, "kb-backlight-switch-row"));
   page->lock_led_switch = ADW_SWITCH_ROW (gtk_builder_get_object (builder, "kb-lock-led-switch-row"));
+  page->lighting_exp = ADW_EXPANDER_ROW (
+    gtk_builder_get_object (builder, "kb-lighting-section"));
 
   /* Save button */
   page->save_btn = GTK_WIDGET (gtk_builder_get_object (builder, "kb-save-btn"));
@@ -779,4 +782,552 @@ keyboard_page_show_device (KeyboardPage *page, uint16_t vendor, uint16_t product
       adw_switch_row_set_active (page->capslock_switch, caps);
       adw_switch_row_set_active (page->scrolllock_switch, scroll);
     }
+
+  /* The Aura rows only apply to ASUS keyboards (VID 0x0b05) */
+  if (page->aura_rows)
+    for (guint i = 0; i < page->aura_rows->len; i++)
+      gtk_widget_set_visible (g_ptr_array_index (page->aura_rows, i),
+        vendor == 0x0B05);
+}
+
+/* ═══════════════════ ASUS Aura RGB ═══════════════════
+ *
+ * Builtin-effect protocol of ROG/TUF laptop keyboards: a 17-byte packet
+ * written to the hidraw node, followed by the SET and APPLY packets.
+ * Layout and ids mirror asusctl's rog-aura (MPL-2.0 — reimplemented here,
+ * see THIRD_PARTY_NOTICES.md):
+ *
+ *   [0]=0x5d [1]=0xb3 [2]=zone [3]=mode [4..6]=rgb1 [7]=speed
+ *   [8]=direction [9]=0x00 [10..12]=rgb2 [13..16]=0x00
+ */
+
+/* Effect ids: asusctl's AuraModeNum — 0x9 is not used by the hardware. */
+static const uint8_t aura_mode_ids[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12 };
+/* Zones: asusctl's AuraZone (None, Key1..Key4, Logo, BarLeft, BarRight). */
+static const uint8_t aura_zone_ids[] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+/* Speeds: asusctl's Speed (Low/Med/High). */
+static const uint8_t aura_speed_ids[] = { 0xe1, 0xeb, 0xf5 };
+/* Directions: asusctl's Direction (Right/Left/Up/Down). */
+static const uint8_t aura_dir_ids[] = { 0, 1, 2, 3 };
+
+#define AURA_N_MODES  ((int) G_N_ELEMENTS (aura_mode_ids))
+#define AURA_N_ZONES  ((int) G_N_ELEMENTS (aura_zone_ids))
+#define AURA_N_SPEEDS 3
+#define AURA_N_DIRS   4
+#define AURA_N_BRIGHT 4
+
+static const char *
+aura_mode_key (int i)
+{
+  static const char *keys[AURA_N_MODES] = {
+    "static", "breathe", "rainbow-cycle", "rainbow-wave", "star", "rain",
+    "highlight", "laser", "ripple", "pulse", "comet", "flash",
+  };
+  return (i >= 0 && i < AURA_N_MODES) ? keys[i] : keys[0];
+}
+
+static const char *
+aura_mode_label (int i)
+{
+  switch (i)
+    {
+    case 0:  return tr ("Static");
+    case 1:  return tr ("Breathing");
+    case 2:  return tr ("Rainbow cycle");
+    case 3:  return tr ("Rainbow wave");
+    case 4:  return tr ("Star");
+    case 5:  return tr ("Rain");
+    case 6:  return tr ("Highlight");
+    case 7:  return tr ("Laser");
+    case 8:  return tr ("Ripple");
+    case 9:  return tr ("Pulse");
+    case 10: return tr ("Comet");
+    default: return tr ("Flash");
+    }
+}
+
+static const char *
+aura_zone_label (int i)
+{
+  switch (i)
+    {
+    case 0: return tr ("All zones");
+    case 1: return tr ("Left keys");
+    case 2: return tr ("Center-left keys");
+    case 3: return tr ("Center-right keys");
+    case 4: return tr ("Right keys");
+    case 5: return tr ("Logo");
+    case 6: return tr ("Light bar (left)");
+    default: return tr ("Light bar (right)");
+    }
+}
+
+/* ---- Persistence (one key per setting in ~/.config/epinephrine) ---- */
+
+static void
+aura_save_setting (const char *name, const char *value)
+{
+  char *path = get_kb_config_path (name);
+  g_file_set_contents (path, value, -1, NULL);
+  g_free (path);
+}
+
+static char *
+aura_load_setting (const char *name, const char *fallback)
+{
+  char *path = get_kb_config_path (name);
+  char *contents = NULL;
+  if (!g_file_get_contents (path, &contents, NULL, NULL) || !contents)
+    contents = g_strdup (fallback);
+  g_strstrip (contents);
+  g_free (path);
+  return contents;
+}
+
+/* ---- hidraw write through the persistent admin session ---- */
+
+static char *
+aura_hidraw_program (void)
+{
+  char linkbuf[4096];
+  ssize_t n = readlink ("/proc/self/exe", linkbuf, sizeof (linkbuf) - 1);
+  if (n > 0)
+    {
+      linkbuf[n] = '\0';
+      char *slash = strrchr (linkbuf, '/');
+      if (slash)
+        {
+          *slash = '\0';
+          char *cand = g_build_filename (linkbuf, "epi-hidraw", NULL);
+          if (g_file_test (cand, G_FILE_TEST_IS_EXECUTABLE))
+            return cand;
+          g_free (cand);
+        }
+    }
+  return g_strdup ("epi-hidraw");
+}
+
+static gboolean
+aura_hid_write (KeyboardPage *page, const uint8_t *data, size_t len)
+{
+  if (!page->aura_hidraw || len == 0 || len > 64)
+    return FALSE;
+
+  GString *hex = g_string_new (NULL);
+  for (size_t i = 0; i < len; i++)
+    g_string_append_printf (hex, "%02x", data[i]);
+
+  char *prog = aura_hidraw_program ();
+  char *cmd = g_strdup_printf ("'%s' '%s' write %s 2>/dev/null",
+    prog, page->aura_hidraw, hex->str);
+  g_free (prog);
+  g_string_free (hex, TRUE);
+
+  int exit_code = -1;
+  GError *err = NULL;
+  gboolean ok = epi_privilege_exec_sync (cmd, &exit_code, NULL, &err);
+  g_free (cmd);
+  g_clear_error (&err);
+  return ok && exit_code == 0;
+}
+
+/* ---- Effect transmission ---- */
+
+static void
+aura_get_color (GtkWidget *color_btn, uint8_t *r, uint8_t *g, uint8_t *b)
+{
+  GdkRGBA rgba = { 1.0, 1.0, 1.0, 1.0 };
+  if (color_btn)
+    {
+      const GdkRGBA *c = gtk_color_dialog_button_get_rgba (
+        GTK_COLOR_DIALOG_BUTTON (color_btn));
+      if (c)
+        rgba = *c;
+    }
+  *r = (uint8_t) (CLAMP (rgba.red, 0.0, 1.0) * 255.0 + 0.5);
+  *g = (uint8_t) (CLAMP (rgba.green, 0.0, 1.0) * 255.0 + 0.5);
+  *b = (uint8_t) (CLAMP (rgba.blue, 0.0, 1.0) * 255.0 + 0.5);
+}
+
+/* Send effect + SET + APPLY, each padded to 64 bytes like asusd does. */
+static gboolean
+aura_send_effect (KeyboardPage *page)
+{
+  if (!page->aura_ready || !page->aura_hidraw)
+    return FALSE;
+
+  guint mode_sel = page->aura_mode_dd
+    ? gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_mode_dd)) : 0;
+  guint zone_sel = page->aura_zone_dd
+    ? gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_zone_dd)) : 0;
+  guint speed_sel = page->aura_speed_dd
+    ? gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_speed_dd)) : 1;
+  guint dir_sel = page->aura_dir_dd
+    ? gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_dir_dd)) : 0;
+  if (mode_sel >= AURA_N_MODES) mode_sel = 0;
+  if (zone_sel >= AURA_N_ZONES) zone_sel = 0;
+  if (speed_sel >= AURA_N_SPEEDS) speed_sel = 1;
+  if (dir_sel >= AURA_N_DIRS) dir_sel = 0;
+
+  uint8_t r1, g1, b1, r2, g2, b2;
+  aura_get_color (page->aura_color1_btn, &r1, &g1, &b1);
+  aura_get_color (page->aura_color2_btn, &r2, &g2, &b2);
+
+  uint8_t effect[17] = { 0 };
+  effect[0] = 0x5d;
+  effect[1] = 0xb3;
+  effect[2] = aura_zone_ids[zone_sel];
+  effect[3] = aura_mode_ids[mode_sel];
+  effect[4] = r1;
+  effect[5] = g1;
+  effect[6] = b1;
+  effect[7] = aura_speed_ids[speed_sel];
+  effect[8] = aura_dir_ids[dir_sel];
+  effect[9] = 0x00;
+  effect[10] = r2;
+  effect[11] = g2;
+  effect[12] = b2;
+
+  uint8_t set[17] = { 0 };
+  set[0] = 0x5d;
+  set[1] = 0xb5;
+
+  uint8_t apply[17] = { 0 };
+  apply[0] = 0x5d;
+  apply[1] = 0xb4;
+
+  /* The keyboard expects full 64-byte reports. */
+  uint8_t buf[64];
+
+  memset (buf, 0, sizeof (buf));
+  memcpy (buf, effect, sizeof (effect));
+  if (!aura_hid_write (page, buf, sizeof (buf)))
+    return FALSE;
+
+  memset (buf, 0, sizeof (buf));
+  memcpy (buf, set, sizeof (set));
+  if (!aura_hid_write (page, buf, sizeof (buf)))
+    return FALSE;
+
+  memset (buf, 0, sizeof (buf));
+  memcpy (buf, apply, sizeof (apply));
+  return aura_hid_write (page, buf, sizeof (buf));
+}
+
+/* Brightness uses the standard keyboard-backlight LED (asusd does the
+   same): Off/Low/Med/High map to 0/33%/66%/100% of max_brightness. */
+static gboolean
+aura_apply_brightness (KeyboardPage *page, int level)
+{
+  (void) page;
+  char *led = find_kbd_backlight_led ();
+  if (!led)
+    return FALSE;
+
+  int max_val = 3;
+  char *max_path = g_build_filename (led, "..", "max_brightness", NULL);
+  char *max_str = read_sysfs (max_path);
+  if (max_str)
+    {
+      max_val = atoi (max_str);
+      g_free (max_str);
+    }
+  g_free (max_path);
+
+  if (max_val <= 0)
+    max_val = 3;
+
+  int value = 0;
+  switch (level)
+    {
+    case 1: value = max_val / 3; break;
+    case 2: value = (max_val * 2) / 3; break;
+    case 3: value = max_val; break;
+    default: value = 0; break;
+    }
+  if (level > 0 && value == 0)
+    value = 1;
+
+  gboolean ok = sysfs_set_brightness (led, value);
+  g_free (led);
+  return ok;
+}
+
+/* ---- Handlers ---- */
+
+static void
+on_aura_setting_changed (GtkWidget *widget, GParamSpec *pspec, gpointer data)
+{
+  (void) widget;
+  (void) pspec;
+  KeyboardPage *page = data;
+  if (page->aura_updating)
+    return;
+
+  /* Persist */
+  char buf[32];
+  if (page->aura_mode_dd)
+    {
+      guint sel = gtk_drop_down_get_selected (
+        GTK_DROP_DOWN (page->aura_mode_dd));
+      aura_save_setting ("aura_mode", aura_mode_key ((int) sel));
+    }
+  if (page->aura_zone_dd)
+    {
+      g_snprintf (buf, sizeof (buf), "%u",
+        gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_zone_dd)));
+      aura_save_setting ("aura_zone", buf);
+    }
+  if (page->aura_speed_dd)
+    {
+      g_snprintf (buf, sizeof (buf), "%u",
+        gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_speed_dd)));
+      aura_save_setting ("aura_speed", buf);
+    }
+  if (page->aura_dir_dd)
+    {
+      g_snprintf (buf, sizeof (buf), "%u",
+        gtk_drop_down_get_selected (GTK_DROP_DOWN (page->aura_dir_dd)));
+      aura_save_setting ("aura_dir", buf);
+    }
+  if (page->aura_color1_btn)
+    {
+      uint8_t r, g, b;
+      aura_get_color (page->aura_color1_btn, &r, &g, &b);
+      g_snprintf (buf, sizeof (buf), "#%02x%02x%02x", r, g, b);
+      aura_save_setting ("aura_color1", buf);
+    }
+  if (page->aura_color2_btn)
+    {
+      uint8_t r, g, b;
+      aura_get_color (page->aura_color2_btn, &r, &g, &b);
+      g_snprintf (buf, sizeof (buf), "#%02x%02x%02x", r, g, b);
+      aura_save_setting ("aura_color2", buf);
+    }
+
+  if (!aura_send_effect (page))
+    dashboard_show_error_toast (tr ("Could not apply the setting."),
+      tr ("The keyboard rejected the Aura packet."));
+}
+
+static void
+on_aura_brightness_changed (GtkDropDown *dd, GParamSpec *pspec, gpointer data)
+{
+  (void) pspec;
+  KeyboardPage *page = data;
+  if (page->aura_updating)
+    return;
+
+  guint sel = gtk_drop_down_get_selected (dd);
+  char buf[8];
+  g_snprintf (buf, sizeof (buf), "%u", sel);
+  aura_save_setting ("aura_brightness", buf);
+
+  if (!aura_apply_brightness (page, (int) sel))
+    dashboard_show_error_toast (tr ("Could not apply the setting."),
+      tr ("No keyboard backlight device found"));
+}
+
+/* ---- Group construction ---- */
+
+static GtkWidget *
+aura_make_dropdown (const char *const *labels, int n, int selected)
+{
+  GtkStringList *list = gtk_string_list_new (NULL);
+  for (int i = 0; i < n; i++)
+    gtk_string_list_append (list, labels[i]);
+  GtkWidget *dd = gtk_drop_down_new (G_LIST_MODEL (list), NULL);
+  gtk_widget_set_valign (dd, GTK_ALIGN_CENTER);
+  if (selected >= 0 && selected < n)
+    gtk_drop_down_set_selected (GTK_DROP_DOWN (dd), selected);
+  return dd;
+}
+
+/* Add one Aura option as a row inside the existing "Lighting Controls"
+   expander, tagged with the ASUS badge. The row is tracked so it can be
+   hidden/shown when the selected keyboard changes. */
+static void
+aura_add_row (KeyboardPage *page, AdwActionRow *row)
+{
+  adw_action_row_add_prefix (row, epi_asus_badge ());
+
+  if (!page->aura_rows)
+    page->aura_rows = g_ptr_array_new_with_free_func (g_object_unref);
+
+  g_object_ref_sink (GTK_WIDGET (row));
+  adw_expander_row_add_row (page->lighting_exp, GTK_WIDGET (row));
+  g_ptr_array_add (page->aura_rows, GTK_WIDGET (row));
+}
+
+void
+keyboard_build_aura_group (KeyboardPage *page, const AsusCaps *caps)
+{
+  if (!page || !caps || !caps->has_aura || page->aura_ready
+      || !page->lighting_exp)
+    return;
+
+  page->aura_ready = TRUE;
+  page->aura_active = TRUE;
+  page->aura_hidraw = g_strdup (caps->aura_hidraw);
+
+  /* Restore persisted selections */
+  char *s_mode = aura_load_setting ("aura_mode", "static");
+  char *s_zone = aura_load_setting ("aura_zone", "0");
+  char *s_speed = aura_load_setting ("aura_speed", "1");
+  char *s_dir = aura_load_setting ("aura_dir", "0");
+  char *s_bright = aura_load_setting ("aura_brightness", "3");
+  char *s_c1 = aura_load_setting ("aura_color1", "#ff0000");
+  char *s_c2 = aura_load_setting ("aura_color2", "#000000");
+
+  int sel_mode = 0;
+  for (int i = 0; i < AURA_N_MODES; i++)
+    if (g_strcmp0 (s_mode, aura_mode_key (i)) == 0)
+      { sel_mode = i; break; }
+  int sel_zone = CLAMP (atoi (s_zone), 0, AURA_N_ZONES - 1);
+  int sel_speed = CLAMP (atoi (s_speed), 0, AURA_N_SPEEDS - 1);
+  int sel_dir = CLAMP (atoi (s_dir), 0, AURA_N_DIRS - 1);
+  int sel_bright = CLAMP (atoi (s_bright), 0, AURA_N_BRIGHT - 1);
+
+  page->aura_updating = TRUE;
+
+  /* Mode */
+  {
+    const char *labels[AURA_N_MODES];
+    for (int i = 0; i < AURA_N_MODES; i++)
+      labels[i] = aura_mode_label (i);
+    GtkWidget *dd = aura_make_dropdown (labels, AURA_N_MODES, sel_mode);
+    page->aura_mode_dd = dd;
+    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), tr ("Mode"));
+    adw_action_row_add_suffix (row, dd);
+    adw_action_row_set_activatable_widget (row, dd);
+    g_signal_connect (dd, "notify::selected",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row);
+  }
+
+  /* Zone */
+  {
+    const char *labels[AURA_N_ZONES];
+    for (int i = 0; i < AURA_N_ZONES; i++)
+      labels[i] = aura_zone_label (i);
+    GtkWidget *dd = aura_make_dropdown (labels, AURA_N_ZONES, sel_zone);
+    page->aura_zone_dd = dd;
+    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), tr ("Zone"));
+    adw_action_row_set_subtitle (row,
+      tr ("Which part of the keyboard the effect applies to"));
+    adw_action_row_add_suffix (row, dd);
+    adw_action_row_set_activatable_widget (row, dd);
+    g_signal_connect (dd, "notify::selected",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row);
+  }
+
+  /* Colours */
+  {
+    GtkColorDialog *dialog = gtk_color_dialog_new ();
+    gtk_color_dialog_set_title (dialog, tr ("Choose a colour"));
+
+    page->aura_color1_btn = gtk_color_dialog_button_new (dialog);
+    gtk_color_dialog_button_set_rgba (
+      GTK_COLOR_DIALOG_BUTTON (page->aura_color1_btn),
+      &(GdkRGBA){ 1.0, 0.0, 0.0, 1.0 });
+    GdkRGBA rgba1;
+    if (gdk_rgba_parse (&rgba1, s_c1))
+      gtk_color_dialog_button_set_rgba (
+        GTK_COLOR_DIALOG_BUTTON (page->aura_color1_btn), &rgba1);
+
+    page->aura_color2_btn = gtk_color_dialog_button_new (dialog);
+    GdkRGBA rgba2 = { 0.0, 0.0, 0.0, 1.0 };
+    if (gdk_rgba_parse (&rgba2, s_c2))
+      gtk_color_dialog_button_set_rgba (
+        GTK_COLOR_DIALOG_BUTTON (page->aura_color2_btn), &rgba2);
+
+    AdwActionRow *row1 = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row1),
+      tr ("Primary colour"));
+    adw_action_row_add_suffix (row1, page->aura_color1_btn);
+    adw_action_row_set_activatable_widget (row1, page->aura_color1_btn);
+    g_signal_connect (page->aura_color1_btn, "notify::rgba",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row1);
+
+    AdwActionRow *row2 = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row2),
+      tr ("Secondary colour"));
+    adw_action_row_set_subtitle (row2,
+      tr ("Used by breathing, pulse and similar effects"));
+    adw_action_row_add_suffix (row2, page->aura_color2_btn);
+    adw_action_row_set_activatable_widget (row2, page->aura_color2_btn);
+    g_signal_connect (page->aura_color2_btn, "notify::rgba",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row2);
+
+    g_object_unref (dialog);
+  }
+
+  /* Speed */
+  {
+    const char *labels[3] = { tr ("Low"), tr ("Medium"), tr ("High") };
+    GtkWidget *dd = aura_make_dropdown (labels, 3, sel_speed);
+    page->aura_speed_dd = dd;
+    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), tr ("Speed"));
+    adw_action_row_add_suffix (row, dd);
+    adw_action_row_set_activatable_widget (row, dd);
+    g_signal_connect (dd, "notify::selected",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row);
+  }
+
+  /* Direction */
+  {
+    const char *labels[4] = {
+      tr ("Right"), tr ("Left"), tr ("Up"), tr ("Down"),
+    };
+    GtkWidget *dd = aura_make_dropdown (labels, 4, sel_dir);
+    page->aura_dir_dd = dd;
+    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+      tr ("Direction"));
+    adw_action_row_set_subtitle (row, tr ("Used by the rainbow wave effect"));
+    adw_action_row_add_suffix (row, dd);
+    adw_action_row_set_activatable_widget (row, dd);
+    g_signal_connect (dd, "notify::selected",
+      G_CALLBACK (on_aura_setting_changed), page);
+    aura_add_row (page, row);
+  }
+
+  /* Brightness */
+  {
+    const char *labels[4] = {
+      tr ("Off"), tr ("Low"), tr ("Medium"), tr ("High"),
+    };
+    GtkWidget *dd = aura_make_dropdown (labels, 4, sel_bright);
+    page->aura_brightness_dd = dd;
+    AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row),
+      tr ("Brightness"));
+    adw_action_row_add_suffix (row, dd);
+    adw_action_row_set_activatable_widget (row, dd);
+    g_signal_connect (dd, "notify::selected",
+      G_CALLBACK (on_aura_brightness_changed), page);
+    aura_add_row (page, row);
+  }
+
+  page->aura_updating = FALSE;
+
+  g_free (s_mode);
+  g_free (s_zone);
+  g_free (s_speed);
+  g_free (s_dir);
+  g_free (s_bright);
+  g_free (s_c1);
+  g_free (s_c2);
+
+  /* Only shown while an ASUS keyboard (VID 0x0b05) is selected */
+  if (page->aura_rows)
+    for (guint i = 0; i < page->aura_rows->len; i++)
+      gtk_widget_set_visible (g_ptr_array_index (page->aura_rows, i), FALSE);
 }

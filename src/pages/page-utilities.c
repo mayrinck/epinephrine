@@ -16,7 +16,7 @@ detect_pm (void)
   return NULL;
 }
 
-static char *
+char *
 install_cmd_for_pkg (const char *pkg)
 {
   const char *pm = detect_pm ();

@@ -7,6 +7,10 @@ G_BEGIN_DECLS
 /* Build the GPU detail page (widgets + management rows). */
 void hw_gpu_detail_build (HardwarePage *page);
 
+/* Build the supergfxd "Graphics Mode" group (D-Bus client). Called once
+   after capability detection; no-op when the daemon is not installed. */
+void hw_gpu_build_supergfx_group (HardwarePage *page);
+
 /* Load saved GPU settings from ~/.config/epinephrine/epinephrine.conf. */
 void hw_gpu_detail_load_config (HardwarePage *page);
 

@@ -34,12 +34,95 @@
 | 12 Mb/s (Full Speed) | 12 Mb/s (Velocidade Total) |
 | 3D_FULL_SCREEN | 3D_FULL_SCREEN |
 | ? | ? |
+| A reboot is required to apply the last change. | É necessário reiniciar para aplicar a última alteração. |
+| ASUS MUX (dGPU) | MUX ASUS (dGPU) |
+| ASUS eGPU | eGPU ASUS |
 | About | Sobre |
 | Acceleration and Speed | Aceleração e Velocidade |
 | Acceleration Profile | Perfil de Aceleração |
 | Active (after reboot) | Ativo (após reinicialização) |
 | Active (current boot) | Ativo (boot atual) |
 | Active (temporary, will be lost on reboot) | Ativo (temporário, será perdido na reinicialização) |
+| Align the kernel's energy_performance_preference with the profile | Alinhar o energy_performance_preference do kernel com o perfil |
+| All zones | Todas as zonas |
+| Applied immediately; a logout or reboot may be required | Aplicado imediatamente; pode ser necessário sair da sessão ou reiniciar |
+| BIOS-controlled options exposed by the kernel | Opções controladas pela BIOS expostas pelo kernel |
+| Balanced | Equilibrado |
+| Battery | Bateria |
+| Breathing | Respiração |
+| Brightness | Brilho |
+| Capacity | Capacidade |
+| Center-left keys | Teclas centro-esquerda |
+| Center-right keys | Teclas centro-direita |
+| Charge fully | Carregar totalmente |
+| Charge limit | Limite de carga |
+| Charge limit and health | Limite de carga e saúde |
+| Charge to 100% once | Carregar até 100% uma vez |
+| Charging limit set to 100% | Limite de carga definido em 100% |
+| Charging stops at the selected percentage. | A carga para na porcentagem selecionada. |
+| Choose a colour | Escolha uma cor |
+| Comet | Cometa |
+| Could not apply the setting. | Não foi possível aplicar a configuração. |
+| Could not install the package. | Não foi possível instalar o pacote. |
+| Could not reach the supergfxd daemon. | Não foi possível acessar o daemon supergfxd. |
+| Current mode | Modo atual |
+| Cycle count | Contagem de ciclos |
+| Direction | Direção |
+| Down | Baixo |
+| Fans | Ventoinhas |
+| Firmware Attributes | Atributos de firmware |
+| Flash | Flash |
+| Graphics Mode | Modo de gráficos |
+| Graphics mode applied. | Modo de gráficos aplicado. |
+| Health | Saúde |
+| Highlight | Destaque |
+| Hybrid | Híbrido |
+| Integrated only | Somente integrado |
+| Laser | Laser |
+| Left keys | Teclas da esquerda |
+| Lift the limit for a single full charge. | Remova o limite para uma única carga completa. |
+| Light bar (left) | Barra de luz (esquerda) |
+| Light bar (right) | Barra de luz (direita) |
+| Live RPM readings | Leituras de RPM em tempo real |
+| Log out to apply the new graphics mode. | Saia da sessão para aplicar o novo modo de gráficos. |
+| Logo | Logo |
+| Medium | Médio |
+| Mode | Modo |
+| NVIDIA (no modeset) | NVIDIA (sem modeset) |
+| No package manager detected. Install supergfxctl manually. | Nenhum gerenciador de pacotes detectado. Instale o supergfxctl manualmente. |
+| Off | Desligado |
+| Platform profile | Perfil da plataforma |
+| Power Saving | Economia de energia |
+| Power saving on battery | Economia de energia na bateria |
+| Preferred mode | Modo preferido |
+| Primary colour | Cor primária |
+| Pulse | Pulso |
+| Quiet | Silencioso |
+| Rain | Chuva |
+| Rainbow cycle | Ciclo arco-íris |
+| Rainbow wave | Onda arco-íris |
+| Reboot to apply the new graphics mode. | Reinicie para aplicar o novo modo de gráficos. |
+| Right keys | Teclas da direita |
+| Ripple | Ondulação |
+| Secondary colour | Cor secundária |
+| Silent | Silencioso |
+| Silent, balanced or performance modes | Modos silencioso, equilibrado e desempenho |
+| Star | Estrela |
+| Start | Iniciar |
+| Static | Estático |
+| Status | Status |
+| Stop charging at this percentage to extend battery lifespan | Pare de carregar nesta porcentagem para aumentar a vida útil da bateria |
+| Switch to the quiet profile when unplugged | Mude para o perfil silencioso ao desplugar |
+| Sync energy preference | Sincronizar preferência de energía |
+| The change needs a session restart to take effect. | A alteração precisa de um reinício da sessão para ter efeito. |
+| The daemon did not report any supported mode. | O daemon não informou nenhum modo suportado. |
+| The keyboard rejected the Aura packet. | O teclado rejeitou o pacote Aura. |
+| Thermal policy of the ASUS WMI driver | Política térmica do driver ASUS WMI |
+| Up | Cima |
+| Used by breathing, pulse and similar effects | Usado por respiração, pulso e efeitos similares |
+| Used by the rainbow wave effect | Usado pelo efeito onda arco-íris |
+| VFIO passthrough | Passthrough VFIO |
+| Zone | Zona |
 | adaptive | adaptativo |
 | Adaptive Sync | Sync Adaptativo |
 | Add | Adicionar |
@@ -660,6 +743,8 @@
 | Upscaler filter type | Tipo de filtro do upscaler |
 | Upside Down | Invertido |
 | Usage | Uso |
+| supergfxctl installed successfully. | supergfxctl instalado com sucesso. |
+| supergfxd is not installed on your system. | O supergfxd não está instalado no seu sistema. |
 | userspace | espaço do usuário |
 | Utilities | Utilidades |
 | Variable Rate Shading | Sombreamento de Taxa Variável |
@@ -783,3 +868,153 @@
 | There are no registered games...\nYet. | Não há jogos registrados...\nAinda. |
 | USB Speed | Velocidade USB |
 | Upscaling algorithm, filter type, sharpness and max scale factor. | Algoritmo de upscaling, tipo de filtro, nitidez e fator de escala máximo. |
+
+| Yes, for PlayStation®3 | Sim, para PlayStation®3 |
+| Yes, for PlayStation®5 | Sim, para PlayStation®5 |
+| Yes, for PlayStation®4 | Sim, para PlayStation®4 |
+| Yes, for PlayStation®4 and PC | Sim, para PlayStation®4 e PC |
+| Bluetooth Device | Dispositivo Bluetooth |
+| Command | Comando |
+| Exit code | Código de saída |
+| An error occurred during execution of the above command. Check if the Bluetooth service is active and if you have superuser permissions. | Ocorreu um erro durante a execução do comando acima. Verifique se o serviço Bluetooth está ativo e se você tem permissões de superusuário. |
+| Elevation unavailable | Elevação indisponível |
+| No elevation method found (pkexec/sudo). Fixes will not work. | Nenhum método de elevação encontrado (pkexec/sudo). As correções não funcionarão. |
+| Realtek firmware installed! | Firmware Realtek instalado! |
+| Download error. | Erro no download. |
+| Broadcom firmware installed! | Firmware Broadcom instalado! |
+| Error installing firmware. | Erro ao instalar o firmware. |
+| Package manager not recognized. | Gerenciador de pacotes não reconhecido. |
+| Choose firmware source | Escolher origem do firmware |
+| Choose how to obtain the firmware for this device: | Escolha como obter o firmware deste dispositivo: |
+| Uses bundled firmware files from the application database. | Usa arquivos de firmware incluídos no banco de dados da aplicação. |
+| Downloads firmware from the official source on the internet. | Baixa o firmware da fonte oficial na internet. |
+| Note: Bundled firmware may be outdated. Prefer downloading from the internet for the latest version. | Nota: O firmware incluído pode estar desatualizado. Prefira baixar da internet para obter a versão mais recente. |
+| Remember my choice | Lembrar minha escolha |
+| Local database | Banco de dados local |
+| Download from internet | Baixar da internet |
+| /var/lib/bluetooth not found | /var/lib/bluetooth não encontrado |
+| Device cache cleared! | Cache de dispositivos limpa! |
+| Error clearing cache. | Erro ao limpar o cache. |
+| Clear device cache | Limpar cache de dispositivos |
+| All paired devices will be removed and will need to be paired again. | Todos os dispositivos pareados serão removidos e precisarán ser pareados novamente. |
+| The system stores information about previously paired devices in /var/lib/bluetooth/[MAC]/[device]/. If a device has been reset or its service profile has changed, this old cache can cause errors like "Protocol not supported" or "Connection Refused". | O sistema armazena informações de dispositivos pareados anteriormente em /var/lib/bluetooth/[MAC]/[dispositivo]/. Se um dispositivo foi resetado ou seu perfil de serviço mudou, esse cache antigo pode causar erros como "Protocolo não suportado" ou "Connection Refused". |
+| Clear | Limpar |
+| CSR Power config reverted! | Configuração de energia CSR revertida! |
+| Error reverting. | Erro ao reverter. |
+| CSR Power config applied! | Configuração de energia CSR aplicada! |
+| Error applying. | Erro ao aplicar. |
+| Dual mode reverted! | Modo dual revertido! |
+| Error reverting dual mode. | Erro ao reverter o modo dual. |
+| Dual mode enabled! | Modo dual habilitado! |
+| Error enabling dual mode. | Erro ao habilitar o modo dual. |
+| Legacy pairing disabled! | Pareamento legacy desabilitado! |
+| Legacy pairing enabled! | Pareamento legacy habilitado! |
+| ERTM re-enabled! | ERTM habilitado novamente! |
+| ERTM disabled! | ERTM desabilitado! |
+| Error disabling ERTM. | Erro ao desabilitar o ERTM. |
+| Realtek firmware removed! | Firmware Realtek removido! |
+| Error removing. | Erro ao remover. |
+| GH Live udev rule removed! | Regra udev GH Live removida! |
+| Error removing udev rule. | Erro ao remover a regra udev. |
+| GH Live udev rule applied! | Regra udev GH Live aplicada! |
+| Error applying udev rule. | Erro ao aplicar a regra udev. |
+| Antenna unlocked! | Antena desbloqueada! |
+| Execution error. | Erro de execução. |
+| Added to lp group! Restart session. | Adicionado ao grupo lp! Reinicie a sessão. |
+| Error adding permissions. | Erro ao adicionar permissões. |
+| Service restarted! | Serviço reiniciado! |
+| Error restarting. | Erro ao reiniciar. |
+| Got it | Entendi |
+| CSR Power Fix (Connection/Reconnection) | Correção de Energia CSR (Conexão/Reconexão) |
+| Bluetooth devices with CSR (Cambridge Silicon Radio) chipsets have a low-power mode that, after initial pairing, keeps the BLE profile active. This prevents new profiles (such as A2DP for audio) from being negotiated correctly, resulting in: | Dispositivos Bluetooth com chipset CSR (Cambridge Silicon Radio) possuem um modo de baixo consumo que, após o pareamento inicial, mantém o perfil de baixa energia (BLE) ativo. Isso impede que novos perfis (como A2DP para áudio) sejam negociados corretamente, resultando em: |
+| • No audio after reconnecting | • Sem áudio após reconectar |
+| • Device shows "Connected" but no service | • Dispositivo mostra "Conectado" mas sem serviço |
+| • Connection drops after seconds | • Conexão cai após segundos |
+| This fix disables the CSR driver's power-saving mode via the btusb.enable_autosuspend=0 parameter, forcing the chip to keep all profiles active. | Esta correção desabilita o modo de economia de energia do driver CSR via parâmetro btusb.enable_autosuspend=0, forçando o chip a manter todos os perfis ativos. |
+| Command executed: | Comando Executado: |
+| Technical details: | Detalhes Técnicos: |
+| The enable_autosuspend parameter controls whether the btusb driver allows the hardware to enter D3 (suspended) state when there is no traffic. CSR Bluetooth chips are particularly affected because their firmware does not correctly renegotiate profiles when leaving the suspended state. | O parâmetro enable_autosuspend controla se o driver btusb permite que o hardware entre no estado D3 (suspenso) quando não há tráfego. CSR Bluetooth chips são particularmente afetados porque seu firmware não renegocia corretamente os perfis ao sair do estado de suspensão. |
+| Enable Bluetooth Dual Mode (Barrot/Generic) | Ativar Modo Duplo Bluetooth (Barrot/Generic) |
+| Many older Barrot or clone dongles report to Linux that they support only classic Bluetooth (BR/EDR), disabling BLE device scanning to save chip processing bandwidth. This prevents low-energy devices such as mice, keyboards, and IoT sensors from being detected. | Muitos dongles Barrot antigos ou clonados relatam ao Linux que suportam apenas o modo Bluetooth clássico (BR/EDR), desativando o escaneamento de dispositivos BLE para economizar largura de banda de processamento do chip. Isso impede que dispositivos de baixa energia, como mouses, teclados e sensores IoT, sejam detectados. |
+| This fix forces ControllerMode=dual in the Bluetooth configuration, enabling both classic (BR/EDR) and low-energy (BLE) modes simultaneously. It requires the Energy fix to be active first. | Esta correção força ControllerMode=dual na configuração Bluetooth, ativando os modos clássico (BR/EDR) e de baixa energia (BLE) simultaneamente. Requer que a correção de energia esteja ativa primeiro. |
+| Commands executed: | Comandos Executados: |
+| Note: After applying, the Bluetooth service is restarted automatically. Dual mode allows both classic and BLE devices to be discovered. | Nota: Após aplicar, o serviço Bluetooth é reiniciado automaticamente. O modo duplo permite que dispositivos clássicos e BLE sejam descobertos. |
+| Legacy Bluetooth Compatibility Mode | Modo de Compatibilidade Bluetooth Legado |
+| Since BlueZ 5.x, SSP (Secure Simple Pairing) mode is the default. However, older devices (manufactured before 2014) do not support SSP and simply refuse to pair or connect. | A partir do BlueZ 5.x, o modo de segurança SSP (Secure Simple Pairing) é o padrão. Porém, dispositivos antigos (fabricados antes de 2014) não suportam SSP e simplesmente se recusam a parear ou conectar. |
+| This fix enables legacy security mode in the Bluetooth daemon, allowing older devices to pair and connect normally. | Esta correção ativa o modo de segurança legado no daemon Bluetooth, permitindo que dispositivos mais antigos pareiem e conectem normalmente. |
+| Note: In both cases the bluetooth service is restarted automatically to apply the changes. | Nota: Em ambos os casos o serviço bluetooth é reiniciado automaticamente para aplicar as mudanças. |
+| ERTM Fix (Enhanced Re-Transmission Mode) | Correção ERTM (Modo de Retransmissão Avançada) |
+| ERTM is a Bluetooth protocol feature that ensures reliable data delivery via retransmission. In some chipsets, especially Intel and Broadcom, the ERTM implementation is problematic and causes: | O ERTM é um recurso do protocolo Bluetooth que garante entrega confiável de dados via retransmissão. Em alguns chipsets, especialmente Intel e Broadcom, a implementação do ERTM é problemática e causa: |
+| • Failure to connect audio devices (A2DP) | • Falha ao conectar dispositivos de áudio (A2DP) |
+| • Connection drops when playing media | • Queda de conexão ao reproduzir mídia |
+| • "Connection Reset by Peer" error in syslog | • Erro "Connection Reset by Peer" no syslog |
+| This fix disables ERTM globally in the Bluetooth driver, forcing the use of basic L2CAP mode which is more compatible. | Esta correção desabilita o ERTM globalmente no driver Bluetooth, forçando o uso do modo básico L2CAP que é mais compatível. |
+| Realtek Bluetooth Firmware | Firmware Realtek Bluetooth |
+| Realtek chipsets (especially RTL8761B, RTL8821CE, RTL8822CU) may not work correctly without proprietary firmware. Distributions focused on free software, such as Debian and Fedora, do not include these files. | Chipsets Realtek (especialmente RTL8761B, RTL8821CE, RTL8822CU) podem não funcionar corretamente sem firmware proprietário. Distribuições focadas em software livre, como Debian e Fedora, não incluem estes arquivos. |
+| This fix installs the Realtek firmware on the system, allowing the chip to be correctly initialized by the btusb driver. | Esta correção instala o firmware Realtek no sistema, permitindo que o chip seja corretamente inicializado pelo driver btusb. |
+| Install command: | Comando de Instalação: |
+| Attention: Installation requires administrative access. The firmware will be extracted and loaded automatically. | Atenção: A instalação requer acesso administrativo. O firmware será extraído e carregado automaticamente. |
+| Fix Read Permission Failure (Guitar Hero Live) | Corrigir Falha de Permissão de Leitura (Guitar Hero Live) |
+| The Guitar Hero Live dongle (12ba:0100) is recognized by the system and the LED indicates the guitar is synced, but games and mapping software cannot read any button inputs due to permission restrictions on the HID raw device. | O dongle do Guitar Hero Live (12ba:0100) é reconhecido pelo sistema e o LED indica que a guitarra está sincronizada, mas jogos e softwares de mapeamento não conseguem ler nenhuma ação dos botões devido a restrições de permissão no dispositivo HID raw. |
+| This fix creates a udev rule that grants read/write access to all users for this specific device, and reloads the udev rules so that the permission change takes effect immediately. | Esta correção cria uma regra udev que concede acesso de leitura/escrita a todos os usuários para este dispositivo específico, e recarrega as regras udev para que a mudança de permissão tenha efeito imediato. |
+| Note: After applying, unplug and replug the dongle (or reconnect the device) for the rule to take effect. | Nota: Após aplicar, desconecte e reconecte o dongle (ou reconecte o dispositivo) para que a regra tenha efeito. |
+| Broadcom / Cypress Firmware (b43) | Firmware Broadcom / Cypress (b43) |
+| Broadcom / Cypress Bluetooth devices depend on proprietary firmware that is removed from distributions like Debian due to licensing issues. Without these files, the hardware does not initialize correctly and may not even be detected by the system. | Dispositivos Bluetooth Broadcom / Cypress dependem de firmware proprietário que é removido de distribuições como Debian por questões de licenciamento. Sem estes arquivos, o hardware não inicializa corretamente e pode nem ser detectado pelo sistema. |
+| This fix installs the b43 firmware package necessary for Broadcom chipset operation. | Esta correção instala o pacote de firmware b43 necessário para o funcionamento do chipset Broadcom. |
+| RFKILL Electrical Unblock (Airplane Mode) | Desbloqueio Elétrico via RFKILL (Modo Avião) |
+| Executes a direct hardware command to break software locks (Soft Blocks) that persist even when the user tries to activate Bluetooth through their desktop environment's native settings. | Executa um comando direto de hardware para quebrar travas de software (Soft Blocks) que persistem mesmo quando o usuário tenta ativar o Bluetooth pelas configurações nativas da sua interface de desktop. |
+| Bluetooth Service Restart | Reinicialização do Serviço Bluetooth |
+| Forces the system service to tear down and rebuild the entire Bluetooth stack. This clears corrupted memory buffers and forces immediate loading of any configuration file changes made. | Força o serviço do sistema a derrubar e reerguer a stack inteira de bluetooth do sistema operacional. Isso limpa buffers de memória corrompidos e força o carregamento imediato de quaisquer modificações feitas nos arquivos de configuração. |
+| Bluetooth Group Permissions | Permissões de Grupo para Bluetooth |
+| On minimal installations, the logged-in user may not belong to the lp group, which grants access to the Bluetooth D-Bus socket. This causes the Bluetooth icon to appear in the tray, but no devices can pair or connect. | Em instalações minimalistas, o usuário logado pode não pertencer ao grupo lp, responsável por conceder acesso ao socket D-Bus do Bluetooth. Isso faz com que o ícone do Bluetooth apareça na bandeja, mas nenhum dispositivo consiga parear ou conectar. |
+| This action adds the current user to the lp group, resolving the permission problem. | Esta ação adiciona o usuário atual ao grupo lp, resolvendo o problema de permissão. |
+| Important: After execution, you need to restart the session (logout and login) for the new permissions to take effect. | Importante: Após a execução, é necessário reiniciar a sessão (logout e login) para que as novas permissões tenham efeito. |
+| Bluetooth Device Cache Cleanup | Limpeza do Cache de Dispositivos Bluetooth |
+| This action stops the Bluetooth service, removes all device cache folders, and restarts the service, forcing a clean pairing from scratch. | Esta ação para o serviço Bluetooth, remove todas as pastas de cache de dispositivos e reinicia o serviço, forçando um pareamento limpo do zero. |
+| Attention: All paired devices will be removed and will need to be paired again. | Atenção: Todos os dispositivos pareados serão removidos e precisarão ser pareados novamente. |
+| Run | Executar |
+| Apply | Aplicar |
+| Could not open the product manual | Não foi possível abrir o manual do produto |
+| Device Tech Sheet | Ficha técnica do dispositivo |
+| Product manual | Manual do produto |
+| Device Name | Nome do dispositivo |
+| Possible Manufacturer | Fabricante possível |
+| The possible manufacturer name of the board on the device, not the retail brand. | O nome possível do fabricante da placa do dispositivo, e não a marca de varejo. |
+| Hardware ID | ID de hardware |
+| Bluetooth Version | Versão Bluetooth |
+| Bluetooth version is detected via bluetoothctl, btmgmt or hciconfig. | A versão Bluetooth é detectada via bluetoothctl, btmgmt ou hciconfig. |
+| Board Technology | Tecnologia da placa |
+| WiFi Version | Versão WiFi |
+| Network Band | Faixa de rede |
+| Licensed Playstation Accessory | Acessório Playstation licenciado |
+| This device may use Bluetooth technologies licensed by Sony Interactive Entertainment. | Este dispositivo pode usar tecnologias Bluetooth licenciadas pela Sony Interactive Entertainment. |
+| System Fixes | Correções do sistema |
+| Applies system configuration file changes to resolve issues. All modifications can be reverted. | Aplica alterações em arquivos de configuração do sistema para resolver problemas. Todas as modificações podem ser revertidas. |
+| Exclusive Fixes | Correções exclusivas |
+| Fixes to resolve known issues specific to this device. All modifications can be reverted. | Correções para resolver problemas conhecidos específicos deste dispositivo. Todas as modificações podem ser revertidas. |
+| Immediate Actions | Ações imediatas |
+| Direct commands applied to hardware or system services. Cannot be reverted (only repeated). | Comandos diretos aplicados a hardware ou serviços do sistema. Não podem ser revertidos (apenas repetidos). |
+| Bluetooth | Bluetooth |
+| Unknown | Desconhecido |
+| Bluetooth version from manufacturer specification. | Versão Bluetooth conforme especificação do fabricante. |
+| Energy fix | Correção de energia |
+| Enable Bluetooth dual mode | Habilitar modo dual do Bluetooth |
+| Force legacy pairing mode | Forçar modo de pareamento legacy |
+| Disable ERTM for gamepads | Desabilitar ERTM para gamepads |
+| Recommended for CSR and Barrot/Generic dongles. Stabilizes the radio to fix detection and connection loops. | Recomendado para dongles CSR e Barrot/Generic. Estabiliza o rádio para corrigir falhas de detecção e laços de conexión. |
+| Forces Bluetooth devices to operate in both available modes simultaneously: BR/EDR and BLE | Força os dispositivos Bluetooth a operar nos dois modos disponíveis simultaneamente: BR/EDR e BLE |
+| Allows old Bluetooth devices to pair with a fixed PIN. | Permite que dispositivos Bluetooth antigos pareiem com um PIN fixo. |
+| Fixes automatic disconnections of modern Bluetooth gamepads. | Corrige desconexões automáticos de gamepads Bluetooth modernos. |
+| Install Realtek firmware (RTL8761B) | Instalar firmware Realtek (RTL8761B) |
+| Fix read permission failure | Corrigir falha de permissão de leitura |
+| Install Broadcom/Cypress firmware (b43) | Instalar firmware Broadcom/Cypress (b43) |
+| Downloads and injects the missing official driver binaries. | Baixa e injeta os binários oficiais do driver que estão faltando. |
+| Forces the current user and apps to see the guitar and have access to its inputs | Força o usuário atual e os aplicativos a verem o guitarro e terem acesso às suas entradas |
+| Downloads and extracts the missing proprietary firmware for Broadcom chipsets. | Baixa e extrai o firmware proprietário que está faltando para chipsets Broadcom. |
+| Unblock antenna | Desbloquear antena |
+| Add user permissions | Adicionar permissões ao usuário |
+| Restart Bluetooth service | Reiniciar serviço Bluetooth |
+| Forces activation of adapters stuck in Airplane Mode. | Força a ativação de adaptadores presos no Modo Avião. |
+| Adds the user to the lp group for Bluetooth D-Bus access. | Adiciona o usuário ao grupo lp para acesso ao D-Bus do Bluetooth. |
+| Removes all pairing caches to fix connection errors. | Remove todos os caches de pareamento para corrigir erros de conexão. |
+| Clears caches and buffers by restarting the system service. | Limpa caches e buffers reiniciando o serviço do sistema. |

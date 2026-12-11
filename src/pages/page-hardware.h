@@ -4,11 +4,16 @@
 #include "page-cpu.h"
 #include "page-keyboard.h"
 #include "page-mouse.h"
+#include "../epi-asus.h"
 
 G_BEGIN_DECLS
 
 #define RAM_MON_METRICS 2
 #define RAM_MON_HISTORY 120
+
+/* Bluetooth adapters (BluFixer port) */
+#define HW_BT_MAX_DEVICES 8
+#define HW_BT_MAX_FIX_ROWS 11
 
 typedef struct _ControllerState ControllerState;
 typedef struct _UsbIds UsbIds;
@@ -241,6 +246,7 @@ typedef struct
   GtkWidget *mobo_chipset_model_label;
   GtkWidget *mobo_smbus_toggle;
   GtkWidget *mobo_smbus_desc;
+  AdwExpanderRow *mobo_mgmt_exp;  /* "Motherboard Management" expander */
 
   /* RAM metadata */
   uint64_t ram_total_bytes;
@@ -295,6 +301,86 @@ typedef struct
 
   /* Track if initial hardware scan has been performed */
   gboolean hw_scanned;
+
+  /* === ASUS platform (NULL on non-ASUS machines) === */
+  AsusCaps *asus;
+
+  /* Motherboard page: ASUS groups (built after detection) */
+  GtkWidget *mobo_content_box;    /* inner box of the motherboard detail page */
+  GtkWidget *asus_fw_box;         /* container for firmware-attribute rows */
+  GtkWidget *asus_fw_pending;     /* "reboot required" warning label */
+  GtkWidget *asus_charge_spin;    /* AdwSpinRow: charge limit 20-100% */
+  GtkWidget *asus_charge_desc;    /* status label under the spin row */
+  GPtrArray *asus_info_entries;   /* AsusInfoEntry*: live-refreshed rows */
+  char *asus_batt_path;           /* /sys/class/power_supply/BATx */
+  guint asus_fan_timer;           /* RPM/info refresh timeout */
+
+  /* GPU page: supergfxd graphics mode group */
+  GtkWidget *gpu_content_box;      /* inner box of the GPU detail page */
+  GDBusProxy *sg_proxy;
+  gboolean sg_available;
+  gboolean sg_updating;           /* guard against signal feedback */
+  GPtrArray *sg_rows;             /* AdwActionRow* added to gpu_mgt_group */
+  AdwActionRow *sg_status_row;
+  GtkWidget *sg_mode_dd;
+  AdwActionRow *sg_missing_row;
+  guint32 *sg_modes;              /* supported mode values (wire u32) */
+  guint sg_n_modes;
+  gulong sg_sig_mode;
+  gulong sg_sig_status;
+  gulong sg_sig_action;
+
+  /* === Bluetooth/Wireless adapters (ported from BluFixer) === */
+  int bt_count;
+  char *bt_id[HW_BT_MAX_DEVICES];        /* "vid:pid" */
+  char *bt_name[HW_BT_MAX_DEVICES];      /* display name (tech sheet) */
+  char *bt_manuf[HW_BT_MAX_DEVICES];     /* possible manufacturer */
+  char *bt_version[HW_BT_MAX_DEVICES];   /* Bluetooth version (bcdDevice) */
+  char *bt_board[HW_BT_MAX_DEVICES];     /* board technology (hybrid only) */
+  char *bt_wifi[HW_BT_MAX_DEVICES];      /* WiFi version (hybrid only) */
+  char *bt_band[HW_BT_MAX_DEVICES];      /* network band (hybrid only) */
+  char *bt_psn[HW_BT_MAX_DEVICES];       /* PlayStation licensing text */
+  char *bt_vid[HW_BT_MAX_DEVICES];
+  char *bt_pid[HW_BT_MAX_DEVICES];
+  int bt_list_index[HW_BT_MAX_DEVICES];  /* device-list row of each adapter */
+  gboolean bt_is_bt[HW_BT_MAX_DEVICES];  /* TRUE = real Bluetooth adapter */
+
+  /* Fix environment (detected once) */
+  char *bt_fw_path;        /* system firmware dir (/lib/firmware) */
+  char *bt_fw_db;          /* bundled firmware database (may be NULL) */
+  char *bt_dl_cmd;         /* wget | curl */
+  char *bt_svc_restart;    /* systemctl restart bluetooth */
+  char *bt_svc_stop;
+  char *bt_svc_start;
+  char *bt_fw_pref;        /* ask | local | web */
+
+  /* Detail page state */
+  int bt_active;                        /* device index shown, -1 = none */
+  int bt_state[HW_BT_MAX_FIX_ROWS];     /* BT_ST_* per row */
+  char *bt_msg[HW_BT_MAX_FIX_ROWS];     /* success toast per row */
+  char *bt_detail[HW_BT_MAX_FIX_ROWS];  /* error toast per row */
+  char *bt_confirm;                     /* pending confirmation row id */
+  char *bt_confirm_msg;
+  char *bt_confirm_detail;
+  char *bt_running;                     /* row id while a command runs */
+  gboolean bt_built;
+
+  AdwPreferencesGroup *bt_group_sheet;
+  AdwPreferencesGroup *bt_group_sys;
+  AdwPreferencesGroup *bt_group_excl;
+  AdwPreferencesGroup *bt_group_act;
+  AdwActionRow *bt_sheet_name;
+  AdwActionRow *bt_sheet_vendor;
+  AdwActionRow *bt_sheet_id;
+  AdwActionRow *bt_sheet_version;
+  AdwActionRow *bt_sheet_board;
+  AdwActionRow *bt_sheet_wifi;
+  AdwActionRow *bt_sheet_band;
+  AdwActionRow *bt_sheet_psn;
+  AdwActionRow *bt_row[HW_BT_MAX_FIX_ROWS];
+  GtkButton *bt_btn[HW_BT_MAX_FIX_ROWS];
+  GtkLabel *bt_btn_label[HW_BT_MAX_FIX_ROWS];
+  GtkSpinner *bt_spinner[HW_BT_MAX_FIX_ROWS];
 } HardwarePage;
 
 HardwarePage *hardware_page_new (void);
