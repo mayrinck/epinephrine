@@ -715,7 +715,7 @@ add_info_row (HardwarePage *page, GtkWidget *box, const char *title,
   AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
   adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), title);
   if (badge)
-    adw_action_row_add_prefix (row, epi_asus_badge ());
+    epi_asus_mark_exclusive (row);
   GtkWidget *lbl = gtk_label_new (value ? value : "—");
   gtk_widget_add_css_class (lbl, "dim-label");
   gtk_widget_set_halign (lbl, GTK_ALIGN_END);
@@ -840,7 +840,7 @@ asus_add_sub_expander (AdwExpanderRow *parent, const char *title,
   AdwExpanderRow *exp = ADW_EXPANDER_ROW (adw_expander_row_new ());
   adw_preferences_row_set_title (ADW_PREFERENCES_ROW (exp), title);
   adw_expander_row_set_subtitle (exp, subtitle);
-  adw_action_row_add_prefix (ADW_ACTION_ROW (exp), epi_asus_badge ());
+  epi_asus_mark_exclusive (ADW_ACTION_ROW (exp));
   adw_expander_row_add_row (parent, GTK_WIDGET (exp));
   return exp;
 }

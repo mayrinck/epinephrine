@@ -37,6 +37,12 @@ const char *epi_i18n_get (const char *key);
  * (e.g. on language switch). */
 void epi_i18n_apply_widgets (GtkWidget *root);
 
+/* Sets the tooltip of widget to the translation of key and remembers the key,
+ * so a later language switch re-translates it too. Only tooltips registered
+ * this way are touched by epi_i18n_apply_widgets(); tooltips carrying
+ * dynamic content stay untouched. */
+void epi_i18n_set_tooltip (GtkWidget *widget, const char *key);
+
 /* TRUE while epi_i18n_apply_widgets() is running, so signal handlers triggered
  * by model/selection updates can avoid re-entrant retranslation. */
 gboolean epi_i18n_in_apply (void);

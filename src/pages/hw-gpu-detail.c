@@ -1556,7 +1556,7 @@ sg_build_missing_row (HardwarePage *page, gboolean installed)
   adw_action_row_set_subtitle (row,
     installed ? tr ("Could not reach the supergfxd daemon.")
               : tr ("supergfxd is not installed on your system."));
-  adw_action_row_add_prefix (row, epi_asus_badge ());
+  epi_asus_mark_exclusive (row);
 
   const char *cmd = NULL;
   if (!installed)
@@ -1632,7 +1632,7 @@ hw_gpu_build_supergfx_group (HardwarePage *page)
   AdwActionRow *status = ADW_ACTION_ROW (adw_action_row_new ());
   adw_preferences_row_set_title (ADW_PREFERENCES_ROW (status),
     tr ("Current mode"));
-  adw_action_row_add_prefix (status, epi_asus_badge ());
+  epi_asus_mark_exclusive (status);
   gtk_widget_add_css_class (GTK_WIDGET (status), "success");
   page->sg_status_row = status;
   sg_add_row (page, GTK_WIDGET (status));
@@ -1662,7 +1662,7 @@ hw_gpu_build_supergfx_group (HardwarePage *page)
         tr ("Preferred mode"));
       adw_action_row_set_subtitle (row,
         tr ("Applied immediately; a logout or reboot may be required"));
-      adw_action_row_add_prefix (row, epi_asus_badge ());
+      epi_asus_mark_exclusive (row);
       adw_action_row_add_suffix (row, dd);
       adw_action_row_set_activatable_widget (row, dd);
       sg_add_row (page, GTK_WIDGET (row));
@@ -1678,7 +1678,7 @@ hw_gpu_build_supergfx_group (HardwarePage *page)
         tr ("Preferred mode"));
       adw_action_row_set_subtitle (row,
         tr ("The daemon did not report any supported mode."));
-      adw_action_row_add_prefix (row, epi_asus_badge ());
+      epi_asus_mark_exclusive (row);
       sg_add_row (page, GTK_WIDGET (row));
     }
 

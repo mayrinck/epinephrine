@@ -1593,7 +1593,7 @@ cpu_build_asus_profile_group (CpuPage *page, const AsusCaps *caps)
     page->asus_profile_source == 1
       ? tr ("Silent, balanced or performance modes")
       : tr ("Thermal policy of the ASUS WMI driver"));
-  adw_action_row_add_prefix (row, epi_asus_badge ());
+  epi_asus_mark_exclusive (row);
   adw_action_row_add_suffix (row, dd);
   adw_action_row_set_activatable_widget (row, dd);
   page->asus_profile_row = row;
@@ -1611,7 +1611,7 @@ cpu_build_asus_profile_group (CpuPage *page, const AsusCaps *caps)
     tr ("Power saving on battery"));
   adw_action_row_set_subtitle (ADW_ACTION_ROW (auto_row),
     tr ("Switch to the quiet profile when unplugged"));
-  adw_action_row_add_prefix (ADW_ACTION_ROW (auto_row), epi_asus_badge ());
+  epi_asus_mark_exclusive (ADW_ACTION_ROW (auto_row));
   gtk_switch_set_active (GTK_SWITCH (auto_row),
     asus_cfg_get_bool ("asus_auto_profile", FALSE));
   page->asus_auto_switch = auto_row;
@@ -1625,7 +1625,7 @@ cpu_build_asus_profile_group (CpuPage *page, const AsusCaps *caps)
     tr ("Sync energy preference"));
   adw_action_row_set_subtitle (ADW_ACTION_ROW (epp_row),
     tr ("Align the kernel's energy_performance_preference with the profile"));
-  adw_action_row_add_prefix (ADW_ACTION_ROW (epp_row), epi_asus_badge ());
+  epi_asus_mark_exclusive (ADW_ACTION_ROW (epp_row));
   gtk_switch_set_active (GTK_SWITCH (epp_row),
     asus_cfg_get_bool ("asus_epp_sync", FALSE));
   page->asus_epp_switch = epp_row;

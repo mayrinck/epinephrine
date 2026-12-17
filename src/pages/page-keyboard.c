@@ -1151,7 +1151,7 @@ aura_make_dropdown (const char *const *labels, int n, int selected)
 static void
 aura_add_row (KeyboardPage *page, AdwActionRow *row)
 {
-  adw_action_row_add_prefix (row, epi_asus_badge ());
+  epi_asus_mark_exclusive (row);
 
   if (!page->aura_rows)
     page->aura_rows = g_ptr_array_new_with_free_func (g_object_unref);

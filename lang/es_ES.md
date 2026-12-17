@@ -286,6 +286,7 @@
 | No details available. | No hay detalles disponibles. |
 | Executed when GameMode activates, right before a game starts | Se ejecuta cuando se activa GameMode, justo antes de que inicie un juego |
 | Executed when GameMode deactivates, after a game closes | Se ejecuta cuando se desactiva GameMode, después de que se cierre un juego |
+| Exclusive ASUS hardware function | Función exclusiva del hardware de ASUS |
 | Experimental: attempts to control keyboard backlight via HID feature reports. May not work on all keyboards. | Experimental: intenta controlar la retroiluminación del teclado a través de informes de características HID. Puede que no funcione en todos los teclados. |
 | Expose Wayland | Exponer Wayland |
 | Extra Buttons | Botones adicionales |

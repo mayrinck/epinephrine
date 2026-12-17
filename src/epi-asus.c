@@ -11,7 +11,12 @@
  */
 #define _GNU_SOURCE
 #include "epi-asus.h"
+#include "epi-i18n.h"
 #include "epi-privilege.h"
+
+/* Hover text shared by every row/pill that only exists on ASUS hardware.
+   The English string is the i18n key; lang/*.md carries the translations. */
+#define EPI_ASUS_EXCLUSIVE_TIP "Exclusive ASUS hardware function"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -359,7 +364,18 @@ epi_asus_badge (void)
   gtk_widget_add_css_class (badge, "vendor-badge");
   gtk_widget_set_valign (badge, GTK_ALIGN_CENTER);
   gtk_widget_set_halign (badge, GTK_ALIGN_CENTER);
+  epi_i18n_set_tooltip (badge, EPI_ASUS_EXCLUSIVE_TIP);
   return badge;
+}
+
+void
+epi_asus_mark_exclusive (AdwActionRow *row)
+{
+  if (!row) return;
+  adw_action_row_add_prefix (row, epi_asus_badge ());
+  /* The pill alone does not say why a row exists: explain it on hover, both
+     over the badge and over the row title. */
+  epi_i18n_set_tooltip (GTK_WIDGET (row), EPI_ASUS_EXCLUSIVE_TIP);
 }
 
 /* ---- Public API ---- */

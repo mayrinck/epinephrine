@@ -76,4 +76,9 @@ void       epi_asus_fans_free (GPtrArray *fans);
  * ASUS platforms. The caller owns the returned widget. */
 GtkWidget *epi_asus_badge (void);
 
+/* Adds epi_asus_badge() as the row prefix and, on hover, explains that the
+ * row is an ASUS hardware exclusive (badge and row title both carry the
+ * tooltip). Safe with NULL. */
+void epi_asus_mark_exclusive (AdwActionRow *row);
+
 G_END_DECLS

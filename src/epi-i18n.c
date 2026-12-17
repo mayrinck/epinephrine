@@ -5,6 +5,7 @@
 
 #define EPI_TR_KEY "epi-tr-key"
 #define EPI_TR_COMBO_KEYS "epi-tr-combo-keys"
+#define EPI_TR_TOOLTIP_KEY "epi-tr-tooltip-key"
 
 static GHashTable *g_tr = NULL;
 static char       *g_lang_name = NULL;
@@ -406,6 +407,14 @@ translate_widget (GtkWidget *widget)
 {
   if (!widget) return;
 
+  /* Tooltips registered with epi_i18n_set_tooltip() keep their key around,
+     so switching the language re-translates them as well. Tooltips that were
+     never registered are left alone: they may hold dynamic content (a game
+     name, a command output) that must not be looked up as a key. */
+  const char *tt_key = g_object_get_data (G_OBJECT (widget), EPI_TR_TOOLTIP_KEY);
+  if (tt_key)
+    gtk_widget_set_tooltip_text (widget, epi_i18n_get (tt_key));
+
   if (GTK_IS_LABEL (widget))
     {
       const char *key = g_object_get_data (G_OBJECT (widget), EPI_TR_KEY);
@@ -531,6 +540,15 @@ translate_children (GtkWidget *widget)
       translate_children (child);
       child = next;
     }
+}
+
+void
+epi_i18n_set_tooltip (GtkWidget *widget, const char *key)
+{
+  if (!widget || !key) return;
+  g_object_set_data_full (G_OBJECT (widget), EPI_TR_TOOLTIP_KEY,
+    g_strdup (key), g_free);
+  gtk_widget_set_tooltip_text (widget, epi_i18n_get (key));
 }
 
 void
